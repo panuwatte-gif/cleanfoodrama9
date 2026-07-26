@@ -74,7 +74,7 @@ const ORDER_GROUPS = [
   { id: "pack", name: "บรรจุภัณฑ์", icon: "box", tint: "amber" },
 ];
 function orderPlanCard(go) {
-  const card = h("div", { class: "card soft-card soft-rose", style: { padding: "14px" } });
+  const card = h("div", { class: "card soft-card gmix6", style: { padding: "14px" } });
   let cat = "all";
   // รายการที่ควรสั่ง = คาดใช้/วัน (จาก fc7) > คงเหลือ → ขาด
   function needList(catId) {
@@ -237,11 +237,11 @@ export function reportsScreen({ go, role, shopCtx } = {}) {
             : h("span", null, "ยังไม่มีรอบรับของ — บันทึกที่ “รับของ”"),
         ),
         "รับอะไรมาบ้าง · ปริมาณเท่าไหร่ · เลือกวันในปฏิทิน", null, "recvreport"),
-      card("soft-green", "wallet", "green", "รายรับ - รายจ่าย",
+      card("gmix1", "wallet", "green", "รายรับ - รายจ่าย",
         tag((tot.profit >= 0 ? "กำไรสะสม ฿" : "ขาดทุน ฿") + fmt(Math.abs(tot.profit)), { kind: tot.profit >= 0 ? "ok" : "dgr", iconName: "trend" }),
         h("div", { style: { marginTop: "12px" } }, cumChart, cardLegend),
         "รายรับ · รายจ่าย · กำไร แบบสะสม · จากที่บันทึกจริง", null, "incexpreport"),
-      card("soft-blue", "box", "blue", "Inventory Analysis",
+      card("gmix2", "box", "blue", "Inventory Analysis",
         tag("ต่ำ " + lowCount(), { kind: "dgr", iconName: "alert" }),
         h("div", { class: "stack", style: { gap: "7px", marginTop: "12px" } }, invRows),
         "อยู่ได้อีกกี่วัน · จุดสั่งซื้อ · แยกหมวด", null, "stockreport"),

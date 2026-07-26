@@ -6,6 +6,7 @@
 import { h } from "../utils/dom.js";
 import { pi } from "./icons.js";
 import { mascot } from "./mascot.js";
+import { kaewImg, isKaew } from "./kaewMascot.js";
 import { note } from "./components.js";
 import { CONFIG } from "../config/config.js";
 
@@ -71,7 +72,7 @@ export function pinSheetBody({ title = "ยืนยันการลบ", sub 
 }
 
 // ---- DashSheetBody (ปุ่มกลาง = เกมส์ผ่อนคลาย) ----
-export function dashSheetBody({ toast } = {}) {
+export function dashSheetBody({ toast, user } = {}) {
   const GAMES = [
     { t: "เลี้ยงแมว", s: "ให้อาหาร เล่นกับแมวร้าน", ic: "heart", grad: "linear-gradient(160deg,#16A34A,#0F7A35)", bg: "soft-green" },
     { t: "ดูดวง", s: "เปิดไพ่ ทำนายดวงวันนี้", ic: "sun", grad: "linear-gradient(160deg,#8B5CF6,#6D28D9)", bg: "soft-violet" },
@@ -79,7 +80,7 @@ export function dashSheetBody({ toast } = {}) {
     { t: "Angry me", s: "ระบายอารมณ์ คลายเครียดสั้นๆ", ic: "flame", grad: "linear-gradient(160deg,#F59E0B,#B45309)", bg: "soft-amber" },
   ];
   return h("div", null,
-    h("div", { style: { display: "flex", justifyContent: "center", marginBottom: "4px" } }, mascot(54)),
+    h("div", { style: { display: "flex", justifyContent: "center", marginBottom: "4px" } }, isKaew(user) ? kaewImg("cheer", 74) : mascot(54)),
     h("h2", { style: { font: "var(--h2)", textAlign: "center", margin: "2px 0 4px" } }, "เกมส์"),
     h("p", { style: { fontSize: "12.5px", color: "var(--muted)", textAlign: "center", margin: "0 0 14px" } }, "พักเบรกสนุกๆ ระหว่างวัน · เล่นกับทีมได้"),
     h("div", { class: "game-grid" },

@@ -12,6 +12,7 @@
 import { h } from "../utils/dom.js";
 import { pi } from "../components/icons.js";
 import { mascot, cic, chick } from "../components/mascot.js";
+import { kaewImg, kaewPoseOfDay } from "../components/kaewMascot.js";
 import { itemIc } from "../components/components.js";
 import { storeChip } from "../components/layout.js";
 import { branchCombo, pieChart, barChart, lineChart, revenueYtdCombo } from "../components/charts.js";
@@ -93,6 +94,7 @@ export function homeScreen({ go, role, toast, shopCtx, user } = {}) {
   const greetName = user && user.name && !isPlaceholderName(user.name) ? user.name : null;
   const greetText = greetName ? "สวัสดี " + greetName + "! พร้อมลุยงานวันนี้" : "ยินดีต้อนรับ · login นี้ยังไม่ได้ตั้งชื่อผู้ใช้";
   const me = user || { level: "staff" };
+  const isKaew = !!user && (user.id === "u-kaew" || String(user.name || "").trim() === "แก้ว");
   const lvl = me.level || "staff";
   const isOwner = lvl === "owner";
 
@@ -134,8 +136,11 @@ export function homeScreen({ go, role, toast, shopCtx, user } = {}) {
           (() => { const c = pi("cal", 14); c.classList.add("ic-cal"); return c; })(), store,
           h("span", { style: { color: "var(--faint)" } }, "·"), "เข้าสู่เวลาทำงานแล้ว",
           (() => { const c = pi("sun", 14); c.classList.add("ic-sun"); return c; })()),
-        h("span", { class: "hero-art" }, mascot(110, { spark: true })),
+        h("span", { class: "hero-art" }, isKaew ? kaewImg("floral", 152, { marginBottom: "-16px" }) : mascot(110, { spark: true })),
       ),
+
+      // ── การ์ดส่วนตัว: เห็นเฉพาะเมื่อ login ด้วยชื่อ "แก้ว" ──
+      isKaew && kaewCard(),
 
       // ── เจ้าของ: สถิติยอดขายวันนี้ + ยอดสุทธิเดือน (คู่กัน) + กราฟเดียว 2 แกน ──
       isOwner && ownerSalesBlock(go, shopCtx),
@@ -151,8 +156,8 @@ export function homeScreen({ go, role, toast, shopCtx, user } = {}) {
           h("div", { class: "fc-sub", html: "สั่งของล่วงหน้า · ยืนยันรับของ<br />ดึงต้นทุนจากข้อมูลกลาง" }),
           h("span", { class: "fc-cart img" }, cic("delivery", 30)),
           h("div", { class: "fc-spacer" }),
-          h("span", { class: "fc-cta" }, "ดูดำเนินการ", pi("chev", 13)),
-          h("span", { class: "fc-deco img" }, cic("veggiebox", 64)),
+          h("span", { class: "fc-cta" }, "ดำเนินการ", pi("chev", 13)),
+          h("span", { class: "fc-deco img" + (isKaew ? " kaew-deco" : "") }, isKaew ? kaewImg("eat", 76) : cic("veggiebox", 64)),
         ),
         h("button", { type: "button", class: "fc soft-card soft-blue list-press", onClick: () => go({ name: "count" }) },
           h("div", { class: "fc-title b" }, "ตรวจนับสินค้าคงเหลือ"),
@@ -213,6 +218,27 @@ export function homeScreen({ go, role, toast, shopCtx, user } = {}) {
       ),
 
     ),
+  );
+}
+
+// การ์ดส่วนตัวของ "แก้ว" — ผู้ใช้อื่นจะไม่เห็นการ์ดนี้
+const KAEW_LINES = [
+  { t: "สวัสดีแก้ว วันนี้สู้ๆ นะ", s: "ขอบคุณที่ดูแลร้านให้เรียบร้อยทุกวัน" },
+  { t: "แก้วเก่งที่สุดเลย 💪", s: "ทีมงานอุ่นใจเพราะมีแก้วคอยดูแล" },
+  { t: "วันนี้ยิ้มไว้นะแก้ว 🌸", s: "เหนื่อยเมื่อไหร่ พักดื่มน้ำสักแก้ว" },
+];
+function kaewCard() {
+  const pose = kaewPoseOfDay();
+  const line = KAEW_LINES[Math.floor(Date.now() / 86400000) % KAEW_LINES.length];
+  return h("div", { class: "kaew-card" },
+    h("span", { class: "kaew-spark s1", "aria-hidden": "true" }, "✨"),
+    h("span", { class: "kaew-spark s2", "aria-hidden": "true" }, "🌸"),
+    h("div", { style: { flex: 1, minWidth: 0, position: "relative", zIndex: 1 } },
+      h("span", { class: "kaew-pill" }, "เฉพาะแก้ว"),
+      h("div", { style: { fontSize: "16px", fontWeight: 800, color: "var(--text)", lineHeight: 1.35, marginTop: "7px" } }, line.t),
+      h("div", { style: { fontSize: "12px", color: "var(--muted)", marginTop: "3px", textWrap: "pretty" } }, line.s),
+    ),
+    kaewImg(pose, 118, { marginBottom: "-13px", marginRight: "-2px" }),
   );
 }
 

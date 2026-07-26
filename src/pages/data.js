@@ -34,7 +34,7 @@ function peakHourCard(go) {
   const axis = h("div", { style: { display: "flex", justifyContent: "space-between", fontSize: "9.5px", color: "var(--faint)", marginTop: "3px" } },
     ["00:00", "06:00", "12:00", "18:00", "23:00"].map((t) => h("span", null, t)));
   const topTxt = ranked.map((r) => hh(r.i) + " (" + r.v + ")").join(" · ");
-  return h("button", { type: "button", class: "card list-press", style: { width: "100%", textAlign: "left", border: 0 }, onClick: () => go({ name: "salesanalytics" }) },
+  return h("button", { type: "button", class: "card list-press gmix6", style: { width: "100%", textAlign: "left", border: 0 }, onClick: () => go({ name: "salesanalytics" }) },
     h("div", { class: "rowflex", style: { marginBottom: "8px" } },
       h("span", { class: "catic amber" }, pi("trend", 18)),
       h("div", { style: { flex: 1, minWidth: 0 } },
@@ -50,10 +50,10 @@ function peakHourCard(go) {
 }
 
 // การ์ดลิงก์มาตรฐาน
-function linkCard(root, { iconName, tintCls = "green", title, sub, soft, onClick, right, extra }) {
+function linkCard(root, { iconName, tintCls = "green", title, sub, soft, grad, onClick, right, extra }) {
   const ic = pi(iconName, 18);
   return h("button", {
-    type: "button", class: "card list-press" + (soft ? " soft-card soft-amber" : ""),
+    type: "button", class: "card list-press" + (grad ? " " + grad : (soft ? " soft-card soft-amber" : "")),
     style: { textAlign: "left", width: "100%" }, onClick,
   },
     h("div", { class: "rowflex" },
@@ -86,7 +86,7 @@ export function dataScreen(ctx) {
     h("div", { class: "page stack" },
       peakHourCard(go),
       linkCard(null, {
-        iconName: "box", tintCls: "fill",
+        iconName: "box", tintCls: "fill", grad: "gmix1",
         title: "ระยะเวลาสินค้าคงเหลือ & อายุสินค้าเก่า",
         sub: "ใช้ได้อีกกี่วัน · ล็อต FIFO (อายุของเก่า) · อัปเดต 18:40 เมื่อวาน",
         right: low ? tag("ต่ำ " + low, { kind: "dgr", iconName: "alert" }) : tag("ปกติ", { kind: "ok" }),
@@ -95,7 +95,7 @@ export function dataScreen(ctx) {
       }),
 
       linkCard(null, {
-        iconName: "bell", tintCls: "blue",
+        iconName: "bell", tintCls: "blue", grad: "gmix2",
         title: "ตั้งค่าแจ้งเตือนสต๊อกสินค้า",
         sub: "เปิด/ปิด + ตั้งเกณฑ์ขั้นต่ำ · แยกหมวด · ทุกรายการ",
         right: tag(alertOn + " เปิด", { kind: "ok", iconName: "bell" }),
@@ -103,21 +103,21 @@ export function dataScreen(ctx) {
       }),
 
       linkCard(null, {
-        iconName: "leaf", tintCls: "green",
+        iconName: "leaf", tintCls: "green", grad: "gmix4",
         title: "โภชนาการและสารอาหาร",
         sub: "พลังงาน/โปรตีน/คาร์บ/ไขมัน — ต่อเมนู และต่อวัตถุดิบ",
         onClick: () => go({ name: "nutrition" }),
       }),
 
       linkCard(null, {
-        iconName: "tag", tintCls: "green",
+        iconName: "tag", tintCls: "green", grad: "gmix3",
         title: "เมนู · ราคาขาย",
         sub: priceRows().length + " รายการ · ตั้งขาย − ส่วนลด = สุทธิ",
         onClick: () => go({ name: "menulist" }),
       }),
 
       linkCard(null, {
-        iconName: "cal", tintCls: "amber", soft: true,
+        iconName: "cal", tintCls: "amber", grad: "gmix5",
         title: "ข้อมูลรายรับ-รายจ่าย",
         sub: "ปฏิทินทั้งเดือน · แตะวันเพื่อแก้ — แก้ได้ทั้งวันนี้และย้อนหลัง",
         onClick: () => go({ name: "money" }),

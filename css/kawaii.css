@@ -175,6 +175,51 @@ body::before {
 .hero2 .bigdate b { color: var(--primary) !important; }
 .hero2 .meta .ic-cal { color: var(--primary) !important; }
 
+/* ---- 9b) KAEW personal card (เห็นเฉพาะแก้ว) — pastel mix สดใส ---- */
+.kaew-card {
+  position: relative; overflow: hidden; display: flex; align-items: center; gap: 10px;
+  padding: 14px 15px; border-radius: 22px;
+  background:
+    radial-gradient(80% 120% at 88% 8%, rgba(255,206,150,.55) 0, transparent 56%),
+    radial-gradient(70% 110% at 6% 90%, rgba(206,224,255,.50) 0, transparent 58%),
+    linear-gradient(128deg, #FFF1E6 0%, #FFE8F0 44%, #F4ECFF 100%);
+  border: 1.5px solid #F7DCC9;
+  box-shadow: 0 6px 18px rgba(224,150,140,.16);
+}
+.kaew-card .kaew-pill {
+  display: inline-block; white-space: nowrap; font-size: 11px; font-weight: 800; letter-spacing: .02em;
+  color: #C76A93; padding: 3px 11px; border-radius: 999px;
+  background: rgba(255,255,255,.72); border: 1.5px solid #F7CFDE; box-shadow: var(--shadow-xs);
+}
+.kaew-card .kaew-spark { position: absolute; z-index: 0; pointer-events: none; }
+.kaew-card .kaew-spark.s1 { top: 11px; right: 128px; font-size: 14px; }
+.kaew-card .kaew-spark.s2 { bottom: 12px; right: 150px; font-size: 11px; opacity: .9; }
+
+/* ---- 9c) LINE card — ยกจากขาวล้วนเป็น mint gradient นุ่มๆ ---- */
+.line-card {
+  background: linear-gradient(122deg, #EFFBF3 0%, #F3FAFF 55%, #F6F1FE 100%) !important;
+  border-color: #CFEEDC !important;
+}
+
+/* ---- 9d) PASTEL MIX card backgrounds (ผสมเฉดสี — ใช้ได้กับ .card ทุกใบ) ---- */
+.gmix1 { background: linear-gradient(135deg,#F1F9ED 0%,#E9F6F0 50%,#FBF6E4 100%) !important; border-color:#D4EBC9 !important; }
+.gmix2 { background: linear-gradient(135deg,#EFF5FF 0%,#ECEFFE 54%,#F6EDFC 100%) !important; border-color:#D3E0FB !important; }
+.gmix3 { background: linear-gradient(135deg,#F7F2FE 0%,#FBEDF5 54%,#FFF3E9 100%) !important; border-color:#E6D8F6 !important; }
+.gmix4 { background: linear-gradient(135deg,#EDFBF5 0%,#E7F4FD 54%,#EFF9EB 100%) !important; border-color:#C7E9E0 !important; }
+.gmix5 { background: linear-gradient(135deg,#FFF7EA 0%,#FFF0E5 54%,#FFEDF1 100%) !important; border-color:#F7E1BB !important; }
+.gmix6 { background: linear-gradient(135deg,#FFF0F2 0%,#FCECF7 54%,#F2EFFD 100%) !important; border-color:#F8D2DD !important; }
+.gmix7 { background: linear-gradient(135deg,#EDFBF6 0%,#E6F5F3 54%,#EBF3FD 100%) !important; border-color:#C6ECE5 !important; }
+
+/* ---- 9e) HELPER TILES — เปลี่ยนพื้นเรียบเป็นผสมเฉดสี (แต่ละใบคนละโทน) ---- */
+.htile-violet { --c-bg: linear-gradient(150deg,#F5EFFE 0%,#FBEDF6 55%,#EFF3FF 100%); --c-border:#E0D5F5; }
+.htile-amber  { --c-bg: linear-gradient(150deg,#FFF6E7 0%,#FFEFE6 55%,#FCF4E7 100%); --c-border:#F6E2BE; }
+.htile-blue   { --c-bg: linear-gradient(150deg,#EDF4FF 0%,#EAEFFE 55%,#F4EEFC 100%); --c-border:#CFE0FB; }
+.htile-green  { --c-bg: linear-gradient(150deg,#F1F9EC 0%,#E9F6EF 55%,#FAF6E3 100%); --c-border:#CFE8C7; }
+
+/* ---- 9f) การ์ดสั่งของ: รูปแก้วนั่งกินปิ้งย่าง แทนกล่องผลไม้ (เฉพาะแก้ว) ---- */
+.fc-deco.kaew-deco { right: 8px; bottom: 0; }
+.fc-deco.kaew-deco img { filter: drop-shadow(0 5px 9px rgba(214,120,154,.24)); }
+
 /* ---- 10) MASCOT / ICON SPRITES ---- */
 .kk-mascot { display: block; flex: none; object-fit: contain; pointer-events: none;
   filter: drop-shadow(0 6px 10px rgba(190,90,135,.18)); }

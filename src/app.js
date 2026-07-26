@@ -305,7 +305,7 @@ function renderToast(message, type) {
 function renderOverlay() {
   overlayLayer.replaceChildren();
   if (S.user && S.dash) {
-    const wrap = sheet({ onClose: closeDash, children: dashSheetBody({ toast: showToast }) });
+    const wrap = sheet({ onClose: closeDash, children: dashSheetBody({ toast: showToast, user: liveUser() }) });
     applyTheme(wrap, S.theme);
     overlayLayer.appendChild(wrap);
   }

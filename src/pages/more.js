@@ -9,6 +9,7 @@ import { pi } from "../components/icons.js";
 import { hdr, note, tag } from "../components/components.js";
 import { cuteIcons } from "../components/components.js";
 import { mascot, cic } from "../components/mascot.js";
+import { kaewAvatar, kaewImg, isKaew } from "../components/kaewMascot.js";
 import { teamCard } from "./users.js";
 import { isPlaceholderName } from "../services/authService.js";
 import { actionCount } from "../utils/messages.js";
@@ -208,18 +209,22 @@ export function accountScreen(ctx = {}) {
     h("div", { class: "page stack", style: { paddingTop: "14px" } },
       moreHero({ title: "สวัสดี " + myName, sub: "โปรไฟล์ & การใช้งานของฉัน" }),
 
-      h("div", { class: "card more-card mc1 rowflex", style: { gap: "13px" } },
-        h("span", { class: "catic fill", style: { width: "52px", height: "52px", borderRadius: "16px" } }, pi("user", 24)),
-        h("div", { style: { flex: 1, minWidth: 0 } },
-          h("div", { style: { fontWeight: 800, fontSize: "16px" } }, myName),
-          h("div", { class: "rowflex", style: { gap: "6px", marginTop: "3px" } },
-            h("span", { class: "badge badge-green" }, pi("store", 11), store),
-            h("span", { class: "badge" }, "เข้าสู่ระบบแล้ว"),
+      h("div", { style: { position: "relative" } },
+        h("div", { class: "card more-card mc1 rowflex", style: { gap: "13px" } },
+          isKaew(user)
+            ? kaewAvatar(52, 16, "wave")
+            : h("span", { class: "catic fill", style: { width: "52px", height: "52px", borderRadius: "16px" } }, pi("user", 24)),
+          h("div", { style: { flex: 1, minWidth: 0, paddingRight: isKaew(user) ? "78px" : "0" } },
+            h("div", { style: { fontWeight: 800, fontSize: "16px" } }, myName),
+            h("div", { class: "rowflex", style: { gap: "6px", marginTop: "3px" } },
+              h("span", { class: "badge badge-green" }, pi("store", 11), store),
+              h("span", { class: "badge" }, "เข้าสู่ระบบแล้ว"),
+            ),
           ),
         ),
+        teamCard(ctx),
+        isKaew(user) && kaewImg("sleepy", 206, { position: "absolute", right: "4px", top: "-4px", zIndex: 3, pointerEvents: "none" }),
       ),
-
-      teamCard(ctx),
 
       h("div", { class: "overline ov-green" }, "รายงานขาย · เตรียมของ"),
       h("div", { class: "card more-card mc5" },
@@ -238,7 +243,6 @@ export function accountScreen(ctx = {}) {
         moreRow({ ic: "music", emoji: "🎵", c: "blue", t: "เพลงร้าน", s: "เปิด Playlist ระหว่างวัน", onClick: () => go({ name: "music" }) }),
         moreRow({ ic: "history", emoji: "🕒", c: "amber", t: "ประวัติการบันทึก", s: "ดู/แก้รายการที่กรอกย้อนหลัง", onClick: () => go({ name: "history" }) }),
       ),
-      note([h("span", null, "ส่วนของ"), h("b", null, "เจ้าของ"), h("span", null, " (ข้อมูลกลาง · ต้นทุน · กำไร · ตั้งค่า) ต้องเข้าด้วยรหัสเจ้าของ — พนักงานมองไม่เห็น")], { iconName: "lock" }),
       h("button", { type: "button", class: "btn btn-block", style: { marginTop: "4px", color: "var(--danger)" }, onClick: onLogout }, pi("arrowl", 16), "ออกจากระบบ"),
       h("p", { style: { fontSize: "11px", color: "var(--faint)", textAlign: "center", margin: "12px 0 0" } }, "คลัง & การดำเนินงาน · สาขาพระราม 9"),
     ),
