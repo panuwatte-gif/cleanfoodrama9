@@ -49,6 +49,7 @@ import { moneyScreen } from "./pages/money.js";
 import { incomeScreen } from "./pages/income.js";
 import { expenseScreen } from "./pages/expense.js";
 import { forecastScreen } from "./pages/forecast.js";
+import { prepScreen } from "./pages/prep.js";
 import { taxScreen } from "./pages/tax.js";
 import { execSummaryScreen } from "./pages/execsummary.js";
 import { orderExpenseScreen } from "./pages/orderexpense.js";
@@ -218,6 +219,7 @@ function renderContent() {
       case "income":        return incomeScreen({ ...sctx, date: r.date });
       case "expense":       return expenseScreen({ ...sctx, date: r.date });
       case "forecast":      return forecastScreen(sctx);
+      case "prep":          return prepScreen(sctx);
       case "forecastsettings": return forecastSettingsScreen(sctx);
       case "formulasettings": return formulaSettingsScreen(sctx);
       case "orderplan":     return orderPlanScreen(sctx);
