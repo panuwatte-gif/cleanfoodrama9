@@ -211,7 +211,7 @@ export function homeScreen({ go, role, toast, shopCtx, user } = {}) {
 
       // ตัวช่วย 4 ไทล์
       h("div", { class: "helper4" },
-        helperTile(go, "violet", "clipboard", "เตรียมของวันนี้", "ผัดสุกเช้านี้ · ของละลาย", h("span", { class: "htile-link" }, "ดูตัวเลข", pi("chev", 10)), "prep"),
+        helperTile(go, "violet", "clipboard", "คำแนะนำการเตรียมของ", "วางแผน 7 วันล่วงหน้า", h("span", { class: "htile-link" }, "ดูการเตรียม", pi("chev", 10)), "forecast"),
         helperTile(go, "amber", "chefhat", "สูตรอาหาร", "สัดส่วน · ขั้นตอน", h("span", { class: "htile-link" }, "ดูสูตรแนะนำ", pi("chev", 10)), "recipes"),
         helperTile(go, "blue", "music", "เพลงร้าน", "Playlist · ฟังเพลิน", h("span", { class: "htile-link" }, "เปิดเพลงเลย", pi("chev", 10)), "music"),
         helperTile(go, "green", "users", "คู่มือพนักงาน", "เปิด · แพ็ค · ปิด", h("span", { class: "htile-link" }, "เข้าใช้งาน", pi("chev", 10)), "manual"),

@@ -3,7 +3,8 @@
 //   กล่อง 1: ผัดสุก/อบ ไว้ตอนเช้า  = ของที่ใช้แน่ ทำไว้ก่อนเพื่อความเร็ว
 //   กล่อง 2: ของละลายในตู้เย็นที่ต้องมี = ของที่ต้องมีพร้อม (ไม่ได้แปลว่าใช้หมด)
 // ตัวเลขมาจาก services/prepPlanService.js (สคริปต์ของชีตคำนวณทุกคืน)
-// ctx = { back, go, role }
+// เปิดได้ 2 ทาง: แท็บแรกในแถบล่าง (ไม่มี back) หรือ route "prep" (มี back)
+// ctx = { back?, go, role }
 // ============================================================
 
 import { h } from "../utils/dom.js";
@@ -85,15 +86,15 @@ function paint(root) {
 
   body.appendChild(listCard({
     tone: "blue", icon: "❄️",
-    title: "ตอนปิดร้าน · ของละลายในตู้เย็นต้องมี",
-    sub: (p.thawIsTomorrow ? "สำหรับ" + dayLabel(p.tomorrow) : "ใช้ตัวเลขของวันนี้ไปก่อน") + " · ดูของละลายที่เหลือ แล้วย้ายจากช่องแข็งลงมาเติมให้ครบ · ใช้ถุงเก่าก่อน",
+    title: "ตอนปิดร้าน · ของละลายต้องมี",
+    sub: (p.thawIsTomorrow ? "สำหรับ" + dayLabel(p.tomorrow) : "ใช้ตัวเลขของวันนี้ไปก่อน") + " · ดูของละลายที่เหลือในตู้เย็น แล้วย้ายจากช่องแข็งลงมาเติมให้ครบ · ใช้ถุงเก่าก่อน",
     items: p.thawDay ? p.thawDay.thaw : [],
     emptyText: "ยังไม่มีตัวเลข",
   }));
 
   body.appendChild(h("div", { class: "prep-foot" },
     "ตัวเลขเป็นน้ำหนักที่ตักขาย · คำนวณจากยอดขายถึง" + dayLabel(p.src.salesThrough || p.today) + (pst.loading ? " · กำลังโหลด…" : "")));
-  if (ctx.role === "owner") {
+  if (ctx.role === "owner" && ctx.back) {
     body.appendChild(h("button", { type: "button", class: "btn btn-soft btn-block", onClick: () => ctx.go({ name: "forecast" }) }, pi("trend", 15), "หน้าพยากรณ์ 7 วันแบบเดิม (เจ้าของ)"));
   }
   root.replaceChildren(head, body);

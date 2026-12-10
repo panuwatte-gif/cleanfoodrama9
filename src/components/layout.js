@@ -14,7 +14,9 @@ export function navBar({ active, role, onTab, onFab } = {}) {
     type: "button", class: "navtab" + (active === id ? " active" : ""), onClick: () => onTab(id),
   }, pi(ic, 21, active === id ? 2.2 : 2), h("span", { class: "lbl" }, t));
 
-  return h("nav", { class: "nav cols-5" },
+  // แท็บแรกสุด = เตรียมของวันนี้ (หน้าใช้งานจริงของครัว · แยกจากหน้าหลักแบบเดิม)
+  return h("nav", { class: "nav cols-6" },
+    tab("prep", "clipboard", "เตรียมของ"),
     tab("home", "home", "หน้าหลัก"),
     tab("data", "db", "ข้อมูล"),
     h("button", { type: "button", class: "nav-fab", "aria-label": "Dashboard และเอกสาร", onClick: onFab }, pi("trend", 24)),
