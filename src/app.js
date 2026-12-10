@@ -249,7 +249,7 @@ function renderContent() {
 
   const ctx = { go, role: role(), toast: showToast, onLogout: doLogout, shopCtx, user: liveUser() };
   switch (S.tab) {
-    case "prep": return prepScreen({ go, role: role() });   // แท็บ: ไม่มีปุ่มย้อนกลับ
+    case "prep": return prepScreen({ go, role: role(), toast: showToast, user: liveUser() });   // แท็บ: ไม่มีปุ่มย้อนกลับ
     case "data": return dataScreen(ctx);
     case "reports": return reportsScreen(ctx);
     case "account": return accountScreen(ctx);

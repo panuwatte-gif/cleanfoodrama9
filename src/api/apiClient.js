@@ -52,5 +52,19 @@ export function update(tableKey, id, patch) { return viaSupabaseOrMock("update",
 export function remove(tableKey, id) { return viaSupabaseOrMock("remove", [tableKey, id]); }
 export function upsertMany(tableKey, rows) { return viaSupabaseOrMock("upsertMany", [tableKey, rows]); }
 
+// ---- STRICT writes: ไม่มีตัวสำรองในเครื่อง — ส่งไม่ถึงฐานข้อมูล = throw ----
+// ใช้กับข้อมูลที่ "ต้องรู้แน่ว่าถึงเซิร์ฟเวอร์" (เช่น ผลนับสต๊อก) · ผู้เรียกเก็บคิวส่งซ้ำเอง
+export async function upsertManyStrict(tableKey, rows) {
+  if (!supa.isConfigured()) throw new Error("[api] not configured");
+  try { const out = await supa.upsertMany(tableKey, rows); setOnline(true); return out; }
+  catch (e) { setOnline(false); throw e; }
+}
+// อ่านแบบ strict: ดึงไม่ได้ = throw (ไม่คืนข้อมูลจำลอง)
+export async function selectStrict(tableKey, opts) {
+  if (!supa.isConfigured()) throw new Error("[api] not configured");
+  try { const out = await supa.select(tableKey, opts); setOnline(true); return out; }
+  catch (e) { setOnline(false); throw e; }
+}
+
 // which backend is active right now (for the Settings/debug + demo strip)
 export function activeBackend() { return isOnline() ? "supabase" : (supa.isConfigured() ? "supabase (offline)" : "mock"); }
