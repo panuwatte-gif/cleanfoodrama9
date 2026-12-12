@@ -11,7 +11,7 @@
 
 export const COUNT_GROUPS = [
   {
-    id: "meat", name: "เนื้อสัตว์", icon: "🥩", hint: "ชั่งรวมทั้งช่องแข็งและของละลาย (ไม่รวมของที่ผัดสุกแล้ว)",
+    id: "meat", name: "เนื้อสัตว์", icon: "🥩", hint: "ชั่งรวมทั้งช่องแข็งและของละลาย (ไม่รวมเนื้อที่ทำสุกไว้แล้ว)",
     items: [
       { id: "chicken_mince", name: "อกไก่สับ", unit: "กก.", ledger: "meat_chicken_mince", per: 1 },
       { id: "chicken_soft", name: "อกไก่นุ่ม", unit: "กก.", ledger: "meat_chicken_soft", per: 1 },
