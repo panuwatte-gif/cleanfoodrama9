@@ -65,8 +65,21 @@ export const CONFIG = {
     songs: "rama9_songs",                     // เพลงร้าน (metadata · ไฟล์เสียงอยู่ใน Storage)
     priceList: "rama9_price_list",            // เมนู·ราคาขาย — ตารางเดี่ยว standalone (จดโปร · ไม่มี FK)
     prepPlan: "rama9_prep_plan",              // เตรียมของรายวัน (สคริปต์ของชีตเขียนทุกคืน · แอปอ่านอย่างเดียว · 1 แถว = 1 วัน)
-    kitchenCount: "rama9_kitchen_count",      // ผลนับของครัว (หน้า "นับสต๊อก" + ของสุกที่เหลือ) · เขียนเพิ่มอย่างเดียว ไม่ผ่านตัว sync
+    kitchenCount: "rama9_kitchen_count",      // ของสุกที่เหลือ (แท็บ เตรียมของ) · เขียนเพิ่มอย่างเดียว ไม่ผ่านตัว sync
+    kitchenItem: "rama9_kitchen_item",        // รายการสต๊อกครัว (ตามที่พนักงานนับ · เพิ่ม/แก้/ซ่อนจากแอป) · ไม่ผ่านตัว sync
+    kitchenLog: "rama9_kitchen_log",          // สมุดบันทึกครัว: นับ · ซื้อ/ของเข้า · ทิ้ง · ค่าน้ำค่าไฟ · ไม่ผ่านตัว sync
     salesDaily: "rama9_sales_daily",          // ยอดขายรายวันต่อรายการ (ledger ป้อนพยากรณ์) — 1 แถว = วัน+รายการ
+  },
+
+  // --- ฟังก์ชันในฐานข้อมูล (คำนวณฝั่งเซิร์ฟเวอร์ · แอปอ่านอย่างเดียว) ---
+  // ที่เดียวที่ชื่อฟังก์ชันอยู่ — เรียกผ่าน rpcName(key) เสมอ
+  RPC: {
+    kitchenStock: "rama9_kitchen_stock",       // ยอดคงเหลือ ณ สิ้นวันที่เลือก
+    kitchenPeriods: "rama9_kitchen_periods",   // สถิติส่วนต่างต่อรอบนับ
+    kitchenDelivery: "rama9_kitchen_delivery", // ของที่ทองหล่อส่งมา (เฉพาะจำนวน)
+    kitchenSources: "rama9_kitchen_sources",   // ตัวเลือกสำหรับผูกรายการ
+    ownerPurchases: "rama9_owner_purchases",   // บิลที่เจ้าของซื้อให้ (จากระบบบัญชี)
+    prepUse: "rama9_prep_use",                 // ยอดขายจริงเป็นกรัมต่อเนื้อสัตว์ต่อวัน
   },
 
   // Storage bucket for expense receipt images (Supabase Storage, private).
@@ -101,5 +114,12 @@ export const CONFIG = {
 export function tableName(key) {
   const name = CONFIG.TABLES[key];
   if (!name) throw new Error(`[config] unknown table key: "${key}"`);
+  return name;
+}
+
+// Convenience: resolve a logical RPC key → database function name.
+export function rpcName(key) {
+  const name = CONFIG.RPC[key];
+  if (!name) throw new Error(`[config] unknown rpc key: "${key}"`);
   return name;
 }

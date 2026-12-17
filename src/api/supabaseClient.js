@@ -16,7 +16,7 @@
 // falls back to the localStorage mock so the app keeps working offline.
 // ============================================================
 
-import { CONFIG, tableName } from "../config/config.js";
+import { CONFIG, tableName, rpcName } from "../config/config.js";
 
 // pinned ESM build of supabase-js v2
 const SUPABASE_ESM = "https://esm.sh/@supabase/supabase-js@2.45.4";
@@ -46,20 +46,28 @@ export function getClient() {
   return _clientPromise;
 }
 
+// e.dbCode มีค่า = ฐานข้อมูลได้รับคำขอแล้ว "ปฏิเสธ" (ข้อมูลผิดกติกา) · ไม่มี = ส่งไม่ถึง (เน็ต)
 function fail(op, error) {
   const msg = error && error.message ? error.message : String(error);
-  throw new Error(`[supabase:${op}] ${msg}`);
+  const e = new Error(`[supabase:${op}] ${msg}`);
+  if (error && error.code) e.dbCode = String(error.code);
+  throw e;
 }
 
 // ------------------------------------------------------------
 // CONTRACT (mirrors mockApi)
 // ------------------------------------------------------------
-export async function select(tableKey, { where } = {}) {
+// opts: where {col: =}, gte {col: >=}, lte {col: <=}, order {col, asc}, limit n
+export async function select(tableKey, { where, gte, lte, order, limit } = {}) {
   const sb = await getClient();
   let q = sb.from(tableName(tableKey)).select("*");
   if (where && typeof where === "object") {
     for (const [k, v] of Object.entries(where)) q = q.eq(k, v);
   }
+  if (gte && typeof gte === "object") for (const [k, v] of Object.entries(gte)) q = q.gte(k, v);
+  if (lte && typeof lte === "object") for (const [k, v] of Object.entries(lte)) q = q.lte(k, v);
+  if (order && order.col) q = q.order(order.col, { ascending: order.asc !== false });
+  if (limit) q = q.limit(limit);
   const { data, error } = await q;
   if (error) fail("select", error);
   return data || [];
@@ -99,6 +107,14 @@ export async function upsertMany(tableKey, rows) {
     .select();
   if (error) fail("upsertMany", error);
   return data || [];
+}
+
+// เรียกฟังก์ชันคำนวณในฐานข้อมูล (อ่านอย่างเดียว) · key ต้องอยู่ใน CONFIG.RPC
+export async function rpc(key, args) {
+  const sb = await getClient();
+  const { data, error } = await sb.rpc(rpcName(key), args || {});
+  if (error) fail("rpc", error);
+  return data;
 }
 
 export async function remove(tableKey, id) {

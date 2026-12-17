@@ -57,13 +57,20 @@ export function upsertMany(tableKey, rows) { return viaSupabaseOrMock("upsertMan
 export async function upsertManyStrict(tableKey, rows) {
   if (!supa.isConfigured()) throw new Error("[api] not configured");
   try { const out = await supa.upsertMany(tableKey, rows); setOnline(true); return out; }
-  catch (e) { setOnline(false); throw e; }
+  catch (e) { if (!e.dbCode) setOnline(false); throw e; }
 }
 // อ่านแบบ strict: ดึงไม่ได้ = throw (ไม่คืนข้อมูลจำลอง)
 export async function selectStrict(tableKey, opts) {
   if (!supa.isConfigured()) throw new Error("[api] not configured");
   try { const out = await supa.select(tableKey, opts); setOnline(true); return out; }
   catch (e) { setOnline(false); throw e; }
+}
+
+// เรียกฟังก์ชันคำนวณในฐานข้อมูล แบบ strict (ไม่มีข้อมูลจำลอง) · key อยู่ใน CONFIG.RPC
+export async function rpcStrict(key, args) {
+  if (!supa.isConfigured()) throw new Error("[api] not configured");
+  try { const out = await supa.rpc(key, args); setOnline(true); return out; }
+  catch (e) { if (!e.dbCode) setOnline(false); throw e; }
 }
 
 // which backend is active right now (for the Settings/debug + demo strip)

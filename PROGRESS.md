@@ -649,3 +649,11 @@
   สร้างตารางเมื่อเครื่องมือกลับมา: `create table rama9_songs (id text pk, data jsonb, updated_at timestamptz default now())` + RLS `rama9_all_write`
 - เพิ่มหน้าบันทึกยอดขายต่อเมนู → ปลดล็อก top/low sellers + forecast ให้เป็นข้อมูลจริง
 
+
+---
+
+## ธ.ค. 2026 — หน้า "เตรียมของ" เป็น 6 แท็บงานครัว
+- `pages/prep.js` = โครงแท็บ · เนื้อหาอยู่ที่ `pages/ops/*.js` (เตรียมของ · นับสต๊อก · รับของ · ซื้อของ · สต๊อกรวม · ค่าใช้จ่าย)
+- ลบ `pages/kcount.js` + `config/kitchenCount.js` (หน้านับวัตถุดิบแบบเดิม 20 รายการ) → ใช้รายการจากฐานข้อมูลตามที่พนักงานนับจริง 50 รายการ
+- ฐานข้อมูล: ตาราง `rama9_kitchen_item` / `rama9_kitchen_log` / `rama9_kitchen_setting` + ฟังก์ชัน `rama9_kitchen_stock` ฯลฯ — รายละเอียดใน ARCHITECTURE.md
+- ยังไม่ได้ทำ: สำเนาลง Google Sheet อัตโนมัติ · บันทึก "ของเสีย" จากแอป (ฐานข้อมูลรองรับ kind `waste` แล้ว ยังไม่มีหน้าจอ)

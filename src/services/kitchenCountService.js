@@ -1,27 +1,22 @@
 // ============================================================
-// services/kitchenCountService.js — ผลนับของครัวพระราม9
-//   kind "raw"    = นับวัตถุดิบ (หน้า "นับสต๊อก")
-//   kind "cooked" = เนื้อสัตว์ทำสุกที่เหลือ (ใช้หักจากตัวเลข "ผัดสุกเช้านี้")
+// services/kitchenCountService.js — เนื้อสัตว์ทำสุกที่เหลือ (ใช้หักจากตัวเลข "ทำให้สุกล่วงหน้า")
+//   (การนับสต๊อกวัตถุดิบย้ายไปอยู่ services/kitchenService.js แล้ว)
 //
 // กติกากันข้อมูลหาย/ซ้ำ:
 //   • กดบันทึก → เก็บลง "คิวรอส่ง" ในเครื่องก่อนเสมอ แล้วค่อยส่ง
 //   • ส่งไม่ถึง (เน็ตหลุด) → ค้างในคิว ส่งซ้ำเองตอนเปิดหน้านี้ครั้งถัดไป
 //   • แต่ละบรรทัดมี id ตายตัว (รหัสชุด|รายการ) → ส่งซ้ำกี่รอบก็ไม่เกิดแถวซ้ำ
-//   • รายการที่ผูกกับสมุดสต๊อกกลาง ฐานข้อมูลส่งต่อให้เองในคำสั่งเดียวกัน
 // ห้ามใส่ตารางนี้ใน data/backend.js (ตัว sync ที่นั่นลบแถวที่เครื่องไม่มี)
 // ============================================================
 
 import * as api from "../api/apiClient.js";
 import { load, save } from "../utils/storage.js";
-import { COUNT_GROUPS, COOKED_LEFT_CUTOFF_HOUR } from "../config/kitchenCount.js";
+import { COOKED_LEFT_CUTOFF_HOUR } from "../config/kitchenOps.js";
 import { bangkokToday, addDays } from "./prepPlanService.js";
 
 const OUTBOX = "kcount:outbox";     // [{ id, kind, for_date, ... }] บรรทัดที่ยังส่งไม่ถึง
-const LAST_RAW = "kcount:lastRaw";  // { date, by, lines:[{name,qty,unit}] } ชุดล่าสุดที่บันทึกจากเครื่องนี้
 const COOKED = "kcount:cooked";     // { "YYYY-MM-DD": { name: grams } } สำเนาในเครื่อง (ใช้ตอนออฟไลน์)
 const TABLE = "kitchenCount";
-
-export const allCountItems = () => COUNT_GROUPS.flatMap((g) => g.items);
 
 // "12", "12.5", "1,200" → number · ว่าง/ไม่ใช่ตัวเลข/ติดลบ → null
 export function parseQty(v) {
@@ -42,7 +37,6 @@ export function cookedForDate(now = new Date()) {
 }
 
 const newBatch = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-const round3 = (n) => Math.round(n * 1000) / 1000;
 
 // ---- คิวรอส่ง ----
 export const pendingCount = () => load(OUTBOX, []).length;
@@ -67,30 +61,6 @@ export function flushOutbox() {
   return _flushing;
 }
 function enqueue(rows) { save(OUTBOX, [...load(OUTBOX, []), ...rows]); }
-
-// ---- นับวัตถุดิบ ----
-// vals = { itemId: "ข้อความที่พิมพ์" } · บันทึกเฉพาะช่องที่กรอกเป็นตัวเลขได้
-export async function saveRawCount(vals, by) {
-  const date = bangkokToday(), batch = newBatch();
-  const rows = [];
-  for (const it of allCountItems()) {
-    const q = parseQty(vals[it.id]);
-    if (q == null) continue;
-    rows.push({
-      id: batch + "|" + it.id, kind: "raw", for_date: date,
-      item_id: it.id, item_name: it.name, qty: q, unit: it.unit,
-      ledger_id: it.ledger || null,
-      ledger_qty: it.ledger ? round3(q / (Number(it.per) > 0 ? Number(it.per) : 1)) : null,
-      counted_by: by || null,
-    });
-  }
-  if (!rows.length) return { saved: 0, sent: false };
-  enqueue(rows);
-  save(LAST_RAW, { date, by: by || null, at: new Date().toISOString(), lines: rows.map((r) => ({ name: r.item_name, qty: r.qty, unit: r.unit })) });
-  const f = await flushOutbox();
-  return { saved: rows.length, sent: f.left === 0 };
-}
-export const lastRawCount = () => load(LAST_RAW, null);
 
 // ---- ของสุกที่เหลือ ----
 // grams = { ชื่อรายการ: กรัม } (ครบทุกรายการในแผน · ช่องว่าง = 0)

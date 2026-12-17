@@ -749,7 +749,7 @@ body::before {
 .nav.cols-6 .navtab { padding-left: 2px; padding-right: 2px; min-width: 0; }
 .nav.cols-6 .navtab .lbl { white-space: nowrap; }
 
-/* ---- แท็บเตรียมของ: แถบสลับ เตรียมของ/นับสต๊อก · หน้านับสต๊อกครัว (pages/kcount.js) · ของสุกที่เหลือ ---- */
+/* ---- การ์ด/ช่องกรอกที่ 6 แท็บงานครัวใช้ร่วมกัน (kc-*) · ของสุกที่เหลือ ---- */
 .prep-view { padding: 0 16px 2px; }
 .prep-view .seg button { padding-top: 10px; padding-bottom: 10px; font-size: 14px; }
 .prep-row.done .prep-name { color: var(--text-2, #777); }
@@ -775,3 +775,91 @@ body::before {
 .kc-done-t { font-weight: 800; font-size: 14.5px; color: #1F6B45; }
 .kc-done-l { font-size: 12.5px; line-height: 1.55; color: var(--text, #2B2B2B); margin-top: 4px; }
 .kc-done-s { font-size: 11.5px; color: var(--text-2, #666); margin-top: 4px; }
+
+/* ============================================================
+   งานครัวพระราม 9 — 6 แท็บในหน้า "เตรียมของ" (pages/prep.js + pages/ops/*.js)
+   ทุกคลาสขึ้นต้น ops- · ไม่ทับคลาสของหน้าอื่น
+   ============================================================ */
+.ops-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 0 20px 2px; }
+.ops-tab { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; padding: 6px 4px; border-radius: 14px;
+  border: 1.5px solid var(--border); background: var(--surface); color: var(--text-2); font: 700 13.5px var(--font-ui); cursor: pointer; }
+.ops-tab.on { background: linear-gradient(160deg, var(--primary), var(--primary-dark)); border-color: transparent; color: #fff; box-shadow: var(--shadow-brand); }
+.ops-tab-ic { font-size: 16px; line-height: 1; }
+.ops-tab-t { white-space: nowrap; }
+.ops-page { padding-bottom: 28px; }
+.ops-page .prep-cmp { color: var(--muted, #6B7280); font-weight: 600; }
+.ops-loading { text-align: center; font-size: 13px; color: var(--text-2, #666); padding: 26px 0; }
+.ops-gap { margin-top: 10px; }
+.ops-off { opacity: .55; }
+
+/* ฟอร์ม */
+.ops-field { display: flex; flex-direction: column; gap: 5px; margin-top: 10px; }
+.ops-label { font-size: 12.5px; font-weight: 700; color: var(--text-2, #374151); }
+.ops-hint { font-size: 11.5px; line-height: 1.45; color: var(--muted, #6B7280); padding: 4px 0; }
+.ops-input { width: 100%; min-height: 46px; font-size: 16px; padding: 0 12px; box-sizing: border-box; }
+select.ops-input { appearance: auto; }
+.ops-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.ops-field .ops-chips { margin-top: 0; }
+.ops-chips .chip { padding: 9px 14px; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+.ops-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.kc-card > .kc-save { margin: 14px 0 8px; }
+.kc-card > .prep-cancel { margin: 0 0 6px; }
+.ops-toggle { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; font-size: 14px; font-weight: 700; color: var(--text); }
+.ops-details { margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: var(--surface-soft, #F3F7F1); border: 1px dashed var(--border); }
+.ops-details > summary { font-size: 13px; font-weight: 800; color: var(--text-2); cursor: pointer; }
+.ops-check { display: flex; align-items: center; gap: 10px; padding: 8px 0; font-size: 14px; color: var(--text); border-bottom: 1px dashed rgba(0,0,0,.08); }
+.ops-check:last-child { border-bottom: 0; }
+.ops-check input { width: 20px; height: 20px; flex: none; accent-color: var(--primary); }
+
+/* แถวรายการ (ชื่อ + จำนวน + หน่วย + ปุ่ม) */
+.ops-line { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px dashed rgba(0,0,0,.10); }
+.ops-line:last-child { border-bottom: 0; }
+.ops-line-main { flex: 1; min-width: 0; }
+.ops-line-t { font-size: 15.5px; font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
+.ops-line-t.sm { font-size: 13px; font-weight: 600; }
+.ops-line-s { font-size: 11.5px; line-height: 1.4; color: var(--muted, #6B7280); margin-top: 2px; overflow-wrap: anywhere; }
+.ops-line-s.ok { color: #2E8C5A; }
+.ops-line-q { font-size: 19px; font-weight: 800; color: var(--text); flex: none; text-align: right; }
+.ops-line-q.sm { font-size: 14px; }
+.ops-line-u { font-size: 12px; color: var(--text-2, #666); flex: none; min-width: 26px; }
+.ops-line-act { display: flex; gap: 6px; flex: none; }
+.btn.ops-mini { min-width: 40px; min-height: 40px; padding: 0 8px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--surface); color: var(--text-2); display: inline-flex; align-items: center; justify-content: center; }
+.btn.ops-mini.wide { padding: 0 12px; font-size: 13px; font-weight: 800; }
+.btn.ops-del { min-width: 40px; min-height: 40px; padding: 0 8px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--surface); color: var(--muted, #6B7280); display: inline-flex; align-items: center; justify-content: center; gap: 4px; font-size: 12.5px; font-weight: 800; }
+.btn.ops-del.armed { background: #FFF1F1; border-color: #E5484D; color: #B42318; }
+
+/* แถวที่กดได้ (ประวัติ · บิล · รายการ) */
+.ops-rowbtn { width: 100%; display: flex; align-items: center; gap: 8px; padding: 11px 2px; border: 0; border-bottom: 1px dashed rgba(0,0,0,.10); background: transparent; text-align: left; cursor: pointer; color: var(--text); }
+.ops-rowbtn:last-child { border-bottom: 0; }
+.ops-rowbtn.on { background: var(--primary-tint, #ECFDF3); border-radius: 10px; padding-left: 8px; padding-right: 8px; }
+.ops-rowbtn-t { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 700; overflow-wrap: anywhere; }
+.ops-rowbtn-s { font-size: 11.5px; color: var(--muted, #6B7280); flex: none; max-width: 52%; text-align: right; }
+.ops-rowbtn svg { flex: none; color: var(--faint, #9CA3AF); }
+.ops-bill { border-bottom: 1px dashed rgba(0,0,0,.10); }
+.ops-bill:last-child { border-bottom: 0; }
+.ops-bill .ops-rowbtn { border-bottom: 0; }
+.ops-bill-items { padding: 0 4px 8px 10px; border-left: 3px solid var(--primary-soft, #DCFCE7); margin: 0 0 8px 4px; }
+
+/* สต๊อกรวม */
+.ops-stock { border-bottom: 1px dashed rgba(0,0,0,.10); }
+.ops-stock:last-child { border-bottom: 0; }
+.ops-stock-row { width: 100%; display: flex; align-items: center; gap: 8px; padding: 11px 0; border: 0; background: transparent; text-align: left; cursor: pointer; color: var(--text); }
+.ops-stock-row svg { flex: none; color: var(--faint, #9CA3AF); }
+.ops-stock-name { flex: 1; min-width: 0; font-size: 15.5px; font-weight: 700; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ops-stock-q { font-size: 20px; font-weight: 800; flex: none; }
+.ops-stock-q.neg { color: #B42318; }
+.ops-tag { font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.ops-tag.red { background: #FEE4E2; color: #B42318; }
+.ops-tag.gray { background: var(--bg-deep, #EFF1EC); color: var(--muted, #6B7280); }
+.ops-detail { margin: 0 0 10px; padding: 8px 12px; border-radius: 12px; background: var(--surface-soft, #F3F7F1); }
+.ops-kv { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; font-size: 13px; color: var(--text-2); }
+.ops-kv b { color: var(--text); font-weight: 700; flex: none; }
+.ops-kv.sum { border-top: 1.5px solid var(--border); margin-top: 4px; padding-top: 8px; font-weight: 800; color: var(--text); }
+.ops-kv.sum b { font-size: 16px; font-weight: 800; }
+.ops-kv.muted b { color: var(--muted, #6B7280); font-weight: 600; }
+.ops-kv.sm { font-size: 11.5px; color: var(--muted, #6B7280); }
+.ops-sub { font-size: 12px; font-weight: 800; color: var(--text-2); margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(0,0,0,.12); }
+/* แท็บเตรียมของ: ชื่ออยู่บรรทัดบน บรรทัดเทียบอยู่ข้างล่าง (ไม่ตัดคำ ไม่ย่อด้วย …) — กันกฎ .prep-name ของหน้าพยากรณ์เดิมมาทับ */
+.ops-page .prep-row { align-items: center; cursor: default; }
+.ops-page .prep-name { display: block; }
+.ops-page .prep-name > span { display: block; white-space: normal; overflow: visible; text-overflow: clip; font: 600 11.5px/1.4 var(--font-ui); color: var(--muted, #6B7280); margin-top: 2px; }
