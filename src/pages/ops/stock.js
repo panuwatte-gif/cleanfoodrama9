@@ -12,6 +12,8 @@ import { groupIcon, COUNT_STALE_DAYS, HISTORY_DAYS } from "../../config/kitchenO
 import * as svc from "../../services/kitchenService.js";
 import { dayLabel, daysBetween, fmtQty, statusNotes, card, chips, dateInput, foot, loadingBox } from "./ui.js";
 
+// ยอดติดลบไม่เกินค่านี้ = คลาดจากการตักจริง แสดงเป็น 0 "ใกล้หมด" · ลบมากกว่านี้ = ของเข้าลงไม่ครบ แสดง "?" (หน่วยเดียวกับรายการ)
+const NEAR_ZERO = 0.15;
 const st = { date: null, other: false, rows: null, periods: [], meta: { fresh: true }, open: null, seq: 0, loadedFor: null, failed: false };
 
 export function stockBody(ctx) {
@@ -47,6 +49,8 @@ function detail(r, periods) {
     if (r.has_use_src) out.push(line("− ใช้ไป (ระบบหักจากยอดขาย" + (Number(r.factor) !== 1 ? " × " + fmtQty(r.factor, 2) : "") + ")", "−" + fmtQty(r.use_adj) + u));
     else out.push(line("− ใช้ไป", "ระบบหักให้ไม่ได้", "muted"));
     out.push(line("= ยอดตามระบบ", fmtQty(r.balance) + u, "sum"));
+    if (Number(r.balance) < -NEAR_ZERO) out.push(h("div", { class: "ops-hint" }, "ยอดติดลบไม่ได้แปลว่าของขาด · แปลว่าขายออกมากกว่าของที่มีบันทึกเข้า = มีของเข้าที่ยังไม่ได้ลง หรือรอบนับล่าสุดนับไม่ครบ · นับรายการนี้ใหม่ ยอดจะกลับมาตรง"));
+    else if (Number(r.balance) < 0) out.push(h("div", { class: "ops-hint" }, "คลาดเล็กน้อยจากการตักจริง · ถือว่าใกล้หมด"));
   } else {
     out.push(h("div", { class: "ops-hint" }, "ยังไม่เคยนับ · ยอดจะเริ่มขึ้นหลังนับครั้งแรก"));
   }
@@ -94,13 +98,13 @@ function paint(root, ctx) {
   // สรุป + คำเตือน
   const counted = rows.filter((r) => r.count_date);
   const lastCount = counted.map((r) => r.count_date).sort().pop();
-  const neg = rows.filter((r) => r.count_date && Number(r.balance) < 0);
+  const neg = rows.filter((r) => r.count_date && Number(r.balance) < -NEAR_ZERO);
   const never = rows.filter((r) => !r.count_date);
   if (lastCount) {
     const age = daysBetween(lastCount, date);
     if (age > COUNT_STALE_DAYS) kids.push(note("นับล่าสุด " + dayLabel(lastCount) + " (" + age + " วันก่อน) · ยอดในหน้านี้เริ่มคลาดจากของจริง ควรนับใหม่", { amber: true, iconName: "alert" }));
   }
-  if (neg.length) kids.push(note("มี " + neg.length + " รายการที่ยอดติดลบ: " + neg.slice(0, 4).map((r) => r.name).join(", ") + (neg.length > 4 ? " …" : "") + " · แปลว่ามีของเข้าที่ยังไม่ได้บันทึก หรือระบบหักมากเกินจริง → บันทึกของเข้าในแท็บ ซื้อของ หรือนับใหม่", { amber: true, iconName: "alert" }));
+  if (neg.length) kids.push(note("มี " + neg.length + " รายการที่ของเข้าลงไม่ครบ: " + neg.slice(0, 4).map((r) => r.name).join(", ") + (neg.length > 4 ? " …" : "") + " · ไม่ได้แปลว่าของขาด · ระบบรู้ว่าขายออก แต่ไม่รู้ว่าของเข้ามา · นับรายการเหล่านี้ใหม่ในแท็บนับสต๊อก", { amber: true, iconName: "alert" }));
 
   const groups = [];
   for (const r of rows) { let g = groups.find((x) => x.name === r.grp); if (!g) { g = { name: r.grp, items: [] }; groups.push(g); } g.items.push(r); }
@@ -109,12 +113,13 @@ function paint(root, ctx) {
       g.items.map((r) => {
         const open = st.open === r.item_id, bal = Number(r.balance);
         const tag = !r.count_date ? h("span", { class: "ops-tag gray" }, "ยังไม่เคยนับ")
-          : bal < 0 ? h("span", { class: "ops-tag red" }, "ติดลบ")
+          : bal < -NEAR_ZERO ? h("span", { class: "ops-tag amber" }, "ของเข้าลงไม่ครบ · นับใหม่")
+          : bal < 0 ? h("span", { class: "ops-tag gray" }, "ใกล้หมด")
           : !r.has_use_src ? h("span", { class: "ops-tag gray" }, "ยอดนับ " + dayLabel(r.count_date, { short: true })) : null;
         return h("div", { class: "ops-stock" + (open ? " open" : "") },
           h("button", { type: "button", class: "ops-stock-row", onClick: () => { st.open = open ? null : r.item_id; paint(root, ctx); } },
             h("span", { class: "ops-stock-name" }, r.name, tag),
-            h("span", { class: "ops-stock-q tnum" + (bal < 0 ? " neg" : "") }, r.count_date ? fmtQty(r.balance, 2) : "–"),
+            h("span", { class: "ops-stock-q tnum" + (bal < -NEAR_ZERO ? " unknown" : "") }, !r.count_date ? "–" : bal < -NEAR_ZERO ? "?" : fmtQty(Math.max(0, bal), 2)),
             h("span", { class: "ops-line-u" }, r.unit),
             pi(open ? "chevd" : "chev", 14)),
           open && detail(r, st.periods));

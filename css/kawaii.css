@@ -864,6 +864,8 @@ select.ops-input { appearance: auto; }
 .ops-stock-name { flex: 1; min-width: 0; font-size: 15.5px; font-weight: 700; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .ops-stock-q { font-size: 20px; font-weight: 800; flex: none; }
 .ops-stock-q.neg { color: #B42318; }
+.ops-tag.amber { background: #FEF3C7; color: #92400E; }
+.ops-stock-q.unknown { color: #B45309; }
 .ops-tag { font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
 .ops-tag.red { background: #FEE4E2; color: #B42318; }
 .ops-tag.gray { background: var(--bg-deep, #EFF1EC); color: var(--muted, #6B7280); }
