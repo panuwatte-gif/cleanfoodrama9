@@ -1,0 +1,86 @@
+// ============================================================
+// services/prepViewService.js — การตั้งค่าหน้า "เตรียมของ" ที่เจ้าของแก้ได้จากแอป
+//   เก็บที่ตาราง kitchenSetting แถว key = "prep_view" (แถวเดียว):
+//     { rule: { days, bufferPct, roundTo }, thaw: { ชื่อ: { hide?, g? } }, cook: { ชื่อ: { hide?, g? } } }
+//   rule  = กติกาของละลาย: ยอดขายวันที่สูงสุดใน days วันล่าสุด + เผื่อ bufferPct % ปัดขึ้นทีละ roundTo กรัม
+//   hide  = ซ่อนรายการนั้นจากพนักงาน (ทำตามออเดอร์แทน) · g = ตัวเลขที่เจ้าของกำหนดเอง (ทับของระบบ)
+//   แยก thaw (ของละลาย) กับ cook (ทำสุกล่วงหน้า) — ซ่อน/แก้ทีละกล่องได้
+// อ่าน: ทุกคน · เขียน: เฉพาะเจ้าของ (ฐานข้อมูลตรวจซ้ำอีกชั้น)
+// ส่วนคำนวณเป็นฟังก์ชันล้วน ไม่แตะฐานข้อมูล → แก้กติกาที่นี่ที่เดียว
+// ============================================================
+
+import * as api from "../api/apiClient.js";
+import { load, save } from "../utils/storage.js";
+
+const CACHE_KEY = "kops:prepView";
+export const DEFAULT_RULE = { days: 7, bufferPct: 10, roundTo: 50 };
+export const RULE_LIMITS = { days: [1, 14], bufferPct: [0, 100] };   // ขอบเขตที่กรอกได้
+export const USE_LOOKBACK_DAYS = 14;                                   // ดึงยอดขายย้อนหลังกี่วัน (ต้อง ≥ days สูงสุด)
+
+const clamp = (n, [lo, hi], dflt) => { const v = Number(n); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dflt; };
+const cleanSide = (o) => {
+  const out = {};
+  for (const [name, v] of Object.entries(o && typeof o === "object" ? o : {})) {
+    if (!v || typeof v !== "object") continue;
+    const row = {};
+    if (v.hide === true) row.hide = true;
+    if (Number(v.g) > 0) row.g = Math.round(Number(v.g));
+    if (Object.keys(row).length) out[name] = row;
+  }
+  return out;
+};
+// รูปร่างที่ใช้ได้เสมอ (ข้อมูลผิดรูป/ไม่มี → ค่าตั้งต้น · กันหน้าจอพัง)
+export function normalizeView(v) {
+  const r = (v && v.rule) || {};
+  return {
+    rule: { days: Math.round(clamp(r.days, RULE_LIMITS.days, DEFAULT_RULE.days)), bufferPct: clamp(r.bufferPct, RULE_LIMITS.bufferPct, DEFAULT_RULE.bufferPct), roundTo: Number(r.roundTo) > 0 ? Number(r.roundTo) : DEFAULT_RULE.roundTo },
+    thaw: cleanSide(v && v.thaw), cook: cleanSide(v && v.cook),
+  };
+}
+
+export function cachedPrepView() { return normalizeView(load(CACHE_KEY, null)); }
+export async function fetchPrepView() {
+  try {
+    const rows = await api.selectStrict("kitchenSetting", { where: { key: "prep_view" } });
+    const v = normalizeView(rows && rows[0] && rows[0].value);
+    save(CACHE_KEY, v);
+    return { view: v, fresh: true };
+  } catch { return { view: cachedPrepView(), fresh: false }; }
+}
+// คืน { ok, error } — ต้องมีเน็ต (ไม่เข้าคิว: การตั้งค่าต้องรู้ผลทันที)
+export async function savePrepView(view) {
+  const v = normalizeView(view);
+  try { await api.rpcStrict("prepViewSave", { p_value: v }); save(CACHE_KEY, v); return { ok: true, view: v }; }
+  catch (e) { return { ok: false, error: e && e.dbCode ? String(e.message || "ระบบไม่รับ") : "ต่อเน็ตไม่ได้ ลองใหม่ตอนมีสัญญาณ" }; }
+}
+
+// ---------- คำนวณ (ฟังก์ชันล้วน) ----------
+const ceilTo = (n, step) => Math.ceil(n / step - 1e-9) * step;
+// ยอดขายสูงสุดต่อรายการ ใน days วันล่าสุด (ก่อน today) · use = { "YYYY-MM-DD": { ชื่อ: กรัม } } → { ชื่อ: กรัม }
+export function peakUse(use, today, days, addDays) {
+  const from = addDays(today, -days), out = {};
+  for (const [d, m] of Object.entries(use || {})) {
+    if (d < from || d >= today) continue;
+    for (const [name, g] of Object.entries(m)) if (Number(g) > (out[name] || 0)) out[name] = Number(g);
+  }
+  return out;
+}
+// ของละลายตามกติกา · sheetList = ตัวเลขสำรองจากชีต [{name,g}] (ใช้เรียงลำดับ + ใช้แทนเมื่อไม่มียอดขายให้คิด)
+//   คืน { items:[{name,g,peak}], fromRule } — fromRule=false แปลว่าใช้ตัวเลขสำรองของชีต
+export function thawByRule(use, today, rule, sheetList, addDays) {
+  const peak = peakUse(use, today, rule.days, addDays);
+  if (!Object.keys(peak).length) return { items: (sheetList || []).map((x) => ({ ...x })), fromRule: false };
+  const order = [...new Set([...(sheetList || []).map((x) => x.name), ...Object.keys(peak).sort((a, b) => peak[b] - peak[a])])];
+  const items = order.filter((n) => peak[n] > 0).map((name) => ({ name, peak: peak[name], g: ceilTo(peak[name] * (1 + rule.bufferPct / 100), rule.roundTo) }));
+  return { items, fromRule: true };
+}
+// ใส่การตั้งค่าของเจ้าของทับ: ซ่อน → ย้ายไป hidden · กำหนดเอง → ใช้ตัวเลขนั้น (จำตัวเลขระบบไว้ที่ auto)
+export function applyView(items, side) {
+  const shown = [], hidden = [];
+  for (const x of items || []) {
+    const s = (side && side[x.name]) || {};
+    if (s.hide) { hidden.push(x.name); continue; }
+    shown.push(s.g > 0 ? { ...x, auto: x.g, g: s.g, fixed: true } : x);
+  }
+  return { shown, hidden };
+}

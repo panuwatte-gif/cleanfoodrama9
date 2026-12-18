@@ -1,9 +1,12 @@
 // ============================================================
 // pages/ops/prepTab.js — แท็บ "เตรียมของ" (พนักงานอ่านอย่างเดียว + กรอกของสุกที่เหลือ)
-//   กล่อง 1: เตรียมของสำหรับวันพรุ่งนี้ = ของละลายในตู้เย็นที่ต้องมี (ต้องมีพร้อม ไม่ได้แปลว่าใช้หมด)
+//   กล่อง 1: เตรียมของสำหรับวันพรุ่งนี้ = ของละลายในตู้เย็นที่ต้องมี
+//            = ยอดขายวันที่สูงสุดในช่วงล่าสุด + เผื่อ (กติกาอยู่ที่ services/prepViewService.js · เจ้าของปรับได้ในแอป)
+//            ไม่มียอดขายให้คิด (ออฟไลน์) → ใช้ตัวเลขสำรองของชีต
 //   กล่อง 2: ทำให้สุกล่วงหน้า = เนื้อเปล่าที่ใช้แน่ ทำสุกไว้ก่อน ออเดอร์มาค่อยผัดกับซอส
 //   ทุกแถวมีบรรทัดเทียบ "รอบก่อนหน้า": แผนของวันนั้น กับ ที่ขายจริงทั้งวัน
-// ตัวเลขแผนมาจาก services/prepPlanService.js (สคริปต์ของชีตคำนวณทุกคืน)
+//   เจ้าของ: ปุ่ม "ตั้งค่ารายการ" ท้ายหน้า → ซ่อนรายการ / กำหนดตัวเลขเอง แยกกล่อง 1 กับกล่อง 2
+// ตัวเลขทำสุกมาจาก services/prepPlanService.js (สคริปต์ของชีตคำนวณทุกคืน)
 // ตัวเลขขายจริงมาจากฟังก์ชัน rama9_prep_use ในฐานข้อมูล (สูตรกรัมเดียวกับสคริปต์)
 // ============================================================
 
@@ -13,13 +16,15 @@ import { note, emptyState } from "../../components/components.js";
 import { bangkokToday, addDays, cachedPlan, fetchPlan, pickForToday } from "../../services/prepPlanService.js";
 import { applyCookedLeft, cachedCookedLeft, fetchCookedLeft, saveCookedLeft, cookedForDate, parseQty } from "../../services/kitchenCountService.js";
 import { fetchPrepUse } from "../../services/kitchenService.js";
-import { dayLabel, who, foot } from "./ui.js";
+import { cachedPrepView, fetchPrepView, savePrepView, normalizeView, thawByRule, applyView, peakUse, USE_LOOKBACK_DAYS, RULE_LIMITS } from "../../services/prepViewService.js";
+import { toggle } from "../../components/components.js";
+import { dayLabel, who, foot, card, field, textInput, primaryButton, softButton } from "./ui.js";
 
-const COMPARE_LOOKBACK_DAYS = 7;   // หา "รอบก่อนหน้า" ย้อนได้ไม่เกินกี่วัน (ปกติคือเมื่อวาน)
 const grams = (g) => Math.round(Number(g) || 0).toLocaleString("en-US");
 
 // left = ของสุกที่เหลือของเช้าวันนี้ (null = ไม่มีใครกรอก → ใช้ตัวเลขเต็ม) · use = { "YYYY-MM-DD": { ชื่อ: กรัม } }
-const pst = { map: {}, fresh: false, loading: false, seq: 0, left: null, leftOpen: false, leftVals: {}, leftSaving: false, use: {} };
+const pst = { map: {}, fresh: false, loading: false, seq: 0, left: null, leftOpen: false, leftVals: {}, leftSaving: false, use: {},
+  view: cachedPrepView(), setOpen: false, draft: null, setSaving: false };
 
 export function prepBody(ctx) {
   pst.map = cachedPlan().map || {};      // วาดทันทีจากชุดที่เก็บไว้ แล้วค่อยดึงของใหม่
@@ -33,9 +38,10 @@ export function prepBody(ctx) {
 function refresh(root, ctx) {
   const my = ++pst.seq, today = bangkokToday();
   pst.loading = true;
-  const repaint = () => { if (root.isConnected && !pst.leftOpen) paint(root, ctx); };
+  const repaint = () => { if (root.isConnected && !pst.leftOpen && !pst.setOpen) paint(root, ctx); };
+  fetchPrepView().then((r) => { if (my === pst.seq) { pst.view = r.view; repaint(); } }).catch(() => {});
   fetchCookedLeft(today).then((left) => { if (my === pst.seq) { pst.left = left; repaint(); } }).catch(() => {});
-  fetchPrepUse(addDays(today, -COMPARE_LOOKBACK_DAYS), addDays(today, -1)).then((r) => {
+  fetchPrepUse(addDays(today, -USE_LOOKBACK_DAYS), addDays(today, -1)).then((r) => {
     if (my !== pst.seq) return;
     const use = {};
     for (const x of r.data || []) { (use[x.d] || (use[x.d] = {}))[x.name] = Number(x.g) || 0; }
@@ -72,6 +78,7 @@ function listCard({ tone, icon, title, sub, items, emptyText, extra }) {
     items.length
       ? h("div", { class: "prep-rows" }, items.map((x) => h("div", { class: "prep-row" + (x.left != null && x.g === 0 ? " done" : "") },
           h("span", { class: "prep-name" }, x.name,
+            x.fixed && h("span", { class: "prep-calc prep-fixed" }, "เจ้าของกำหนด" + (x.auto != null && x.left == null ? " (ระบบคิดได้ " + grams(x.auto) + ")" : "")),
             x.left != null && h("span", { class: "prep-calc" }, "แผน " + grams(x.plan) + " − เหลือ " + grams(x.left)),
             x.cmp && h("span", { class: "prep-calc prep-cmp" }, x.cmp)),
           x.left != null && x.g === 0
@@ -115,6 +122,48 @@ function leftForm(root, ctx, items, forDate) {
     h("button", { type: "button", class: "btn btn-block prep-cancel", onClick: () => { pst.leftOpen = false; paint(root, ctx); } }, "ยกเลิก"));
 }
 
+// ฟอร์มเจ้าของ: กติกาของละลาย + ซ่อน/กำหนดตัวเลขเอง ทีละรายการ แยก 2 กล่อง
+function settingsForm(root, ctx, p, thawR) {
+  const d = pst.draft, today = bangkokToday();
+  const peak = peakUse(pst.use, today, USE_LOOKBACK_DAYS, addDays);
+  const sheetCook = Object.fromEntries((p.cookDay ? p.cookDay.cook : []).map((x) => [x.name, x.g]));
+  const autoThaw = Object.fromEntries(thawR.items.map((x) => [x.name, x.g]));
+  const names = (side, auto) => [...new Set([...Object.keys(auto), ...Object.keys(peak), ...Object.keys(d[side])])];
+  const close = () => { pst.setOpen = false; pst.draft = null; paint(root, ctx); };
+  const rows = (side, auto) => names(side, auto).map((name) => {
+    const s = d[side][name] || (d[side][name] = {});
+    const inp = textInput({ value: s.g > 0 ? String(s.g) : "", placeholder: auto[name] != null ? "ระบบ " + grams(auto[name]) : "–", numeric: true, cls: "prep-set-inp", onInput: (v) => { const n = Math.round(Number(v)); if (v !== "" && n > 0) s.g = n; else delete s.g; } });
+    const row = h("div", { class: "prep-set-row" + (s.hide ? " off" : "") },
+      h("span", { class: "prep-set-name" }, name),
+      inp, h("span", { class: "prep-unit" }, "กรัม"),
+      toggle(!s.hide, (on) => { if (on) delete s.hide; else s.hide = true; root.replaceChildren(settingsForm(root, ctx, p, thawR)); }));
+    return row;
+  });
+  const numField = (label, key, lim, hint) => field(label, textInput({ value: String(d.rule[key]), numeric: true, onInput: (v) => { d.rule[key] = v; } }), { hint: hint + " (" + lim[0] + "–" + lim[1] + ")" }).node;
+  const btn = primaryButton(pst.setSaving ? "กำลังบันทึก…" : "บันทึกการตั้งค่า", async () => {
+    if (pst.setSaving) return;
+    for (const [k, lim] of Object.entries(RULE_LIMITS)) {
+      const n = Number(d.rule[k]);
+      if (String(d.rule[k]).trim() === "" || !Number.isFinite(n) || n < lim[0] || n > lim[1]) { ctx.toast && ctx.toast((k === "days" ? "ดูย้อนหลังกี่วัน" : "เผื่อกี่ %") + " ต้องเป็นตัวเลข " + lim[0] + " ถึง " + lim[1], "err"); return; }
+    }
+    pst.setSaving = true; btn.disabled = true;
+    const r = await savePrepView(normalizeView(d));
+    pst.setSaving = false;
+    if (!r.ok) { btn.disabled = false; ctx.toast && ctx.toast(r.error, "err"); return; }
+    pst.view = r.view; ctx.toast && ctx.toast("บันทึกการตั้งค่าแล้ว · พนักงานเห็นตามนี้ทันที");
+    close();
+  });
+  const hint = "สวิตช์ปิด = ซ่อนจากพนักงาน · ช่องตัวเลขเว้นว่าง = ใช้ตัวเลขของระบบ · ใส่ตัวเลข = ใช้ตัวเลขนั้นทุกวันจนกว่าจะลบออก";
+  return h("div", { class: "stack" },
+    softButton("กลับ (ไม่บันทึก)", close, { icon: "arrowl" }),
+    card({ icon: "❄️", title: "กติกาของละลาย", hint: "ของละลายที่ต้องมี = วันที่ขายมากสุดในช่วงที่ดูย้อนหลัง + เผื่อ" },
+      numField("ดูย้อนหลังกี่วัน", "days", RULE_LIMITS.days, "วันมากขึ้น = ตัวเลขสูงขึ้น ปลอดภัยขึ้น แต่กินที่ตู้เย็น"),
+      numField("เผื่อกี่ %", "bufferPct", RULE_LIMITS.bufferPct, "0 = เท่าวันที่ขายมากสุดพอดี")),
+    card({ icon: "❄️", title: "กล่อง 1 · ของละลายสำหรับพรุ่งนี้", hint }, rows("thaw", autoThaw)),
+    card({ icon: "🍳", title: "กล่อง 2 · ทำให้สุกล่วงหน้า", hint }, rows("cook", sheetCook)),
+    btn);
+}
+
 function paint(root, ctx) {
   const today = bangkokToday();
   const p = pickForToday(pst.map, today);
@@ -132,17 +181,29 @@ function paint(root, ctx) {
   const formItems = formDay ? formDay.cook : [];
   const hasLeft = Boolean(pst.left) && Boolean(p.cookDay);
   const last = lastRound(today);
-  const cookItems = (p.cookDay ? applyCookedLeft(p.cookDay.cook, hasLeft ? pst.left : null) : []).map((x) => ({ ...x, cmp: compareText(last, "cook", x.name) }));
-  const thawItems = (p.thawDay ? p.thawDay.thaw : []).map((x) => ({ ...x, cmp: compareText(last, "thaw", x.name) }));
+  const view = pst.view, rule = view.rule;
+  // กล่อง 2: ตัวเลขของชีต → ทับด้วยที่เจ้าของตั้ง (ซ่อน/กำหนดเอง) → หักของสุกที่เหลือ
+  const cookV = applyView(p.cookDay ? p.cookDay.cook : [], view.cook);
+  const cookFixed = new Map(cookV.shown.filter((x) => x.fixed).map((x) => [x.name, x.auto]));
+  const cookItems = applyCookedLeft(cookV.shown, hasLeft ? pst.left : null).map((x) => ({ ...x, fixed: cookFixed.has(x.name), auto: cookFixed.get(x.name), cmp: compareText(last, "cook", x.name) }));
+  // กล่อง 1: กติกา "วันที่ขายสูงสุด + เผื่อ" → ทับด้วยที่เจ้าของตั้ง
+  const thawR = thawByRule(pst.use, today, rule, p.thawDay ? p.thawDay.thaw : [], addDays);
+  const thawV = applyView(thawR.items, view.thaw);
+  const thawItems = thawV.shown.map((x) => ({ ...x, cmp: thawR.fromRule
+    ? (last && last.sold[x.name] != null ? last.label + "ขายจริง " + grams(last.sold[x.name]) + " · " : "") + "สูงสุดใน " + rule.days + " วัน " + grams(x.peak)
+    : compareText(last, "thaw", x.name) }));
 
+  if (pst.setOpen && ctx.role === "owner") { root.replaceChildren(settingsForm(root, ctx, p, thawR)); return; }
   if (pst.leftOpen && formItems.length) { root.replaceChildren(leftForm(root, ctx, formItems, forDate)); return; }
 
   kids.push(listCard({
     tone: "blue", icon: "❄️",
     title: "1. เตรียมของสำหรับวันพรุ่งนี้",
-    sub: "ทำตอนปิดร้าน · " + (p.thawIsTomorrow ? "ของละลายที่ต้องมีสำหรับ" + dayLabel(p.tomorrow) : "ยังไม่มีตัวเลขของพรุ่งนี้ ใช้ของวันนี้ไปก่อน") + " · ดูของละลายที่เหลือในตู้เย็น แล้วย้ายจากช่องแข็งลงมาเติมให้ครบ · ใช้ถุงเก่าก่อน",
-    items: thawItems, emptyText: "ยังไม่มีตัวเลข",
+    sub: "ทำตอนปิดร้าน · " + (p.thawIsTomorrow ? "ของละลายที่ต้องมีสำหรับ" + dayLabel(p.tomorrow) : "ยังไม่มีตัวเลขของพรุ่งนี้ ใช้ของวันนี้ไปก่อน") + " · ดูของละลายที่เหลือในตู้เย็น แล้วย้ายจากช่องแข็งลงมาเติมให้ครบ · ใช้ถุงเก่าก่อน"
+      + (thawR.fromRule ? " · ตัวเลข = วันที่ขายมากสุดใน " + rule.days + " วันล่าสุด" + (rule.bufferPct ? " + เผื่อ " + rule.bufferPct + "%" : "") : " · ยังโหลดยอดขายไม่ได้ ใช้ตัวเลขสำรองไปก่อน (อาจมากเกิน)"),
+    items: thawItems, emptyText: thawV.hidden.length ? "เจ้าของซ่อนรายการไว้ทั้งหมด" : "ยังไม่มีตัวเลข",
   }));
+  if (thawV.hidden.length) kids.push(foot("ไม่ต้องละลายไว้ก่อน (เจ้าของซ่อนไว้): " + thawV.hidden.join(", ")));
 
   kids.push(listCard({
     tone: "amber", icon: "🍳",
@@ -150,17 +211,20 @@ function paint(root, ctx) {
     sub: hasLeft ? "เนื้อเปล่า ยังไม่ใส่ซอส · หักของสุกที่เหลือให้แล้ว · หมดระหว่างวัน ทำสุกเพิ่มจากของละลาย"
       : "เนื้อเปล่า ยังไม่ใส่ซอส ออเดอร์มาค่อยผัดกับซอสตามเมนู · ยังไม่ได้กรอกของสุกที่เหลือ ตัวเลขนี้คือทั้งหมดที่ต้องมี ถ้ามีของเหลือให้หักออกเอง",
     items: cookItems,
-    emptyText: p.cookDay ? "วันนี้ไม่มีรายการที่ต้องทำสุกไว้ก่อน" : "ยังไม่มีตัวเลขของวันนี้",
+    emptyText: p.cookDay ? "วันนี้ไม่มีรายการที่ต้องทำสุกไว้ก่อน · ทำตามออเดอร์" : "ยังไม่มีตัวเลขของวันนี้",
     extra: formItems.length ? h("button", { type: "button", class: "btn btn-soft btn-block prep-leftbtn", onClick: () => { pst.leftVals = {}; pst.leftOpen = true; paint(root, ctx); } },
       pi("scale", 15), (hasLeft && forDate === p.today ? "แก้ของสุกที่เหลือ" : "กรอกของสุกที่เหลือ") + (forDate === p.today ? "" : " (สำหรับเช้า" + dayLabel(forDate) + ")")) : null,
   }));
-  const noCook = (p.src.noCook || []).filter(Boolean);
+  const noCook = [...new Set([...(p.src.noCook || []).filter(Boolean), ...cookV.hidden])];
   if (noCook.length) kids.push(foot("ไม่ต้องทำสุกไว้ก่อน (ทำตอนสั่ง): " + noCook.join(", ")));
 
   kids.push(foot((last
-    ? "บรรทัดเล็กใต้ชื่อ = รอบก่อนหน้า (" + dayLabel(last.date) + "): แผนของวันนั้น เทียบกับที่ขายจริงทั้งวัน · ตัวเลขทำสุกตั้งไว้ต่ำกว่าที่ขายทั้งวันโดยตั้งใจ (ทำสุกเฉพาะส่วนที่ใช้แน่)"
+    ? "บรรทัดเล็กใต้ชื่อ = รอบก่อนหน้า (" + dayLabel(last.date) + ") ที่ขายจริงทั้งวัน · ตัวเลขทำสุกตั้งไว้ต่ำกว่าที่ขายทั้งวันโดยตั้งใจ (ทำสุกเฉพาะส่วนที่ใช้แน่) · ของละลายไม่พอระหว่างวัน เอาออกมาละลายเพิ่มได้"
     : "ยังไม่มียอดขายของรอบก่อนหน้าให้เทียบ")
     + " · น้ำหนักที่ตักขาย · คำนวณจากยอดขายถึง" + dayLabel(p.src.salesThrough || p.today) + (pst.loading ? " · กำลังโหลด…" : "")));
+  if (ctx.role === "owner") {
+    kids.push(softButton("ตั้งค่ารายการ: ซ่อน / แก้ตัวเลข (เจ้าของ)", () => { pst.draft = JSON.parse(JSON.stringify(pst.view)); pst.setOpen = true; paint(root, ctx); }, { icon: "edit" }));
+  }
   if (ctx.role === "owner" && ctx.back) {
     kids.push(h("button", { type: "button", class: "btn btn-soft btn-block", onClick: () => ctx.go({ name: "forecast" }) }, pi("trend", 15), "หน้าพยากรณ์ 7 วันแบบเดิม (เจ้าของ)"));
   }

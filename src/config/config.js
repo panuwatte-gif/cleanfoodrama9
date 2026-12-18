@@ -67,6 +67,7 @@ export const CONFIG = {
     prepPlan: "rama9_prep_plan",              // เตรียมของรายวัน (สคริปต์ของชีตเขียนทุกคืน · แอปอ่านอย่างเดียว · 1 แถว = 1 วัน)
     kitchenCount: "rama9_kitchen_count",      // ของสุกที่เหลือ (แท็บ เตรียมของ) · เขียนเพิ่มอย่างเดียว ไม่ผ่านตัว sync
     kitchenItem: "rama9_kitchen_item",        // รายการสต๊อกครัว (ตามที่พนักงานนับ · เพิ่ม/แก้/ซ่อนจากแอป) · ไม่ผ่านตัว sync
+    kitchenSetting: "rama9_kitchen_setting",  // การตั้งค่างานครัว (key/value) · แอปอ่าน · เจ้าของแก้ผ่านฟังก์ชันในฐานข้อมูล · ไม่ผ่านตัว sync
     kitchenLog: "rama9_kitchen_log",          // สมุดบันทึกครัว: นับ · ซื้อ/ของเข้า · ทิ้ง · ค่าน้ำค่าไฟ · ไม่ผ่านตัว sync
     salesDaily: "rama9_sales_daily",          // ยอดขายรายวันต่อรายการ (ledger ป้อนพยากรณ์) — 1 แถว = วัน+รายการ
   },
@@ -81,6 +82,7 @@ export const CONFIG = {
     receiveFix: "rama9_receive_fix",           // แก้จำนวนรับจริง → แก้ที่บรรทัดส่งของของครัวทองหล่อ (ตัวเลขเดียวกันทั้งสองฝั่ง)
     kitchenSources: "rama9_kitchen_sources",   // ตัวเลือกสำหรับผูกรายการ
     ownerPurchases: "rama9_owner_purchases",   // บิลที่เจ้าของซื้อให้ (จากระบบบัญชี)
+    prepViewSave: "rama9_prep_view_save",      // เจ้าของบันทึกการตั้งค่าหน้าเตรียมของ (ซ่อน/กำหนดตัวเลข/กติกาของละลาย)
     prepUse: "rama9_prep_use",                 // ยอดขายจริงเป็นกรัมต่อเนื้อสัตว์ต่อวัน
   },
 

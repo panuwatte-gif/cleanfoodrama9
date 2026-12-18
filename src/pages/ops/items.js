@@ -1,6 +1,7 @@
 // ============================================================
 // pages/ops/items.js — เพิ่ม / แก้ / ซ่อน รายการสต๊อกครัว (เปิดจากแท็บ นับสต๊อก และ สต๊อกรวม)
-//   • ทุกคนแก้ได้: ชื่อ · หน่วย · หมวด · ซ่อน/แสดง · เพิ่มรายการใหม่
+//   • ทุกคนแก้ได้: ชื่อ · หน่วย · หมวด (เลือกจากหมวดที่กำหนด) · ซ่อน/แสดง · เพิ่มรายการใหม่
+//   • เฉพาะเจ้าของ: สร้างหมวดใหม่ (กันหมวดเละ)
 //   • เฉพาะเจ้าของ: ผูกการตัดสต๊อกอัตโนมัติ (ตามยอดขาย) + ผูกของที่ทองหล่อส่งมา
 //   • ไม่มีปุ่มลบจริง — "ซ่อน" แทน ประวัติเดิมยังอยู่ครบ
 // ============================================================
@@ -8,7 +9,7 @@
 import { h } from "../../utils/dom.js";
 import { pi } from "../../components/icons.js";
 import { note, toggle } from "../../components/components.js";
-import { groupIcon } from "../../config/kitchenOps.js";
+import { groupIcon, STOCK_GROUPS } from "../../config/kitchenOps.js";
 import * as svc from "../../services/kitchenService.js";
 import { who, card, field, textInput, selectInput, primaryButton, softButton, foot } from "./ui.js";
 
@@ -42,7 +43,7 @@ function paint(root, ctx, onBack) {
 
 function form(root, ctx, onBack) {
   const e = st.edit, owner = ctx.role === "owner";
-  const groupNames = [...new Set(st.items.map((x) => x.grp))];
+  const groupNames = [...new Set([...STOCK_GROUPS, ...st.items.map((x) => x.grp)])].filter(Boolean);
   let newGroup = e._newGroup || "";
   const useVal = e.prep_name ? "prep:" + e.prep_name : e.ledger_id ? "ledger:" + e.ledger_id : "";
   const src = st.sources || { prep: [], ledger: [], r9: [] };
@@ -55,9 +56,9 @@ function form(root, ctx, onBack) {
   kids.push(card({ icon: e._new ? "➕" : "✏️", title: e._new ? "เพิ่มรายการใหม่" : "แก้รายการ" },
     field("ชื่อรายการ", textInput({ value: e.name, placeholder: "เช่น อกไก่สับ", onInput: (v) => { e.name = v; } })).node,
     field("หน่วยที่นับ", textInput({ value: e.unit, placeholder: "เช่น kg, ถุง, ขวด, แพ็ค", onInput: (v) => { e.unit = v; } })).node,
-    field("หมวด", selectInput({ value: e._pickNew ? NEW_GROUP : e.grp, options: [...(e.grp || e._pickNew ? [] : [{ v: "", t: "– เลือกหมวด –" }]), ...groupNames.map((g) => ({ v: g, t: g })), { v: NEW_GROUP, t: "＋ สร้างหมวดใหม่" }],
+    field("หมวด", selectInput({ value: e._pickNew ? NEW_GROUP : e.grp, options: [...(e.grp || e._pickNew ? [] : [{ v: "", t: "– เลือกหมวด –" }]), ...groupNames.map((g) => ({ v: g, t: groupIcon(g) + " " + g })), ...(owner ? [{ v: NEW_GROUP, t: "＋ สร้างหมวดใหม่ (เจ้าของ)" }] : [])],
       onChange: (v) => { if (v === NEW_GROUP) { e._pickNew = true; } else { e._pickNew = false; e.grp = v; } root.replaceChildren(form(root, ctx, onBack)); } })).node,
-    (e._pickNew || !groupNames.length) && field("ชื่อหมวดใหม่", textInput({ value: newGroup, placeholder: "เช่น ของแช่แข็ง", onInput: (v) => { newGroup = v; e._newGroup = v; } })).node,
+    owner && e._pickNew && field("ชื่อหมวดใหม่", textInput({ value: newGroup, placeholder: "เช่น ของแช่แข็ง", onInput: (v) => { newGroup = v; e._newGroup = v; } })).node,
     h("div", { class: "ops-toggle" }, h("span", null, "แสดงในหน้านับสต๊อก"), toggle(e.active !== false, (on) => { e.active = on; root.replaceChildren(form(root, ctx, onBack)); })),
   ));
 
@@ -83,7 +84,7 @@ function form(root, ctx, onBack) {
 
   const btn = primaryButton(st.saving ? "กำลังบันทึก…" : "บันทึกรายการ", async () => {
     if (st.saving) return;
-    const grp = (e._pickNew || !groupNames.length) ? String(newGroup || "").trim() : e.grp;
+    const grp = owner && e._pickNew ? String(newGroup || "").trim() : e.grp;
     const sameGroup = st.items.filter((x) => x.grp === grp && x.id !== e.id);
     const item = { ...e, grp };
     delete item._new; delete item._pickNew; delete item._newGroup;
