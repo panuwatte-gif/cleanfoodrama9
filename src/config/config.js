@@ -81,6 +81,7 @@ export const CONFIG = {
     receiveFixes: "rama9_receive_fixes",       // บรรทัดที่พระราม9 แก้จำนวนรับจริง (จำนวนที่ส่ง · ใครแก้)
     receiveFix: "rama9_receive_fix",           // แก้จำนวนรับจริง → แก้ที่บรรทัดส่งของของครัวทองหล่อ (ตัวเลขเดียวกันทั้งสองฝั่ง)
     kitchenSources: "rama9_kitchen_sources",   // ตัวเลือกสำหรับผูกรายการ
+    kitchenInflow: "rama9_kitchen_inflow",     // ของเข้าทุกทาง (ทองหล่อส่ง · บิลเจ้าของ · พนักงานซื้อ)
     ownerPurchases: "rama9_owner_purchases",   // บิลที่เจ้าของซื้อให้ (จากระบบบัญชี)
     prepViewSave: "rama9_prep_view_save",      // เจ้าของบันทึกการตั้งค่าหน้าเตรียมของ (ซ่อน/กำหนดตัวเลข/กติกาของละลาย)
     prepUse: "rama9_prep_use",                 // ยอดขายจริงเป็นกรัมต่อเนื้อสัตว์ต่อวัน

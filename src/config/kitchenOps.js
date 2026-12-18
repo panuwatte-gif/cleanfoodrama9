@@ -9,25 +9,36 @@
 export const OPS_TABS = [
   { id: "prep", t: "เตรียมของ", ic: "🍳" },
   { id: "count", t: "นับสต๊อก", ic: "⚖️" },
-  { id: "receive", t: "รับของ", ic: "🚚" },
-  { id: "buy", t: "ซื้อของ", ic: "🛒" },
   { id: "stock", t: "สต๊อกรวม", ic: "📦" },
-  { id: "bills", t: "ค่าใช้จ่าย", ic: "💡" },
+  { id: "inflow", t: "ของเข้ารายวัน", ic: "📥" },
+  { id: "receive", t: "ทองหล่อส่ง", ic: "🚚" },
+  { id: "shop", t: "บิลร้านค้า", ic: "🧾" },
+  { id: "buy", t: "พนักงานซื้อ", ic: "🛒" },
+  { id: "bills", t: "ค่าน้ำค่าไฟ", ic: "💡" },
 ];
 
 // แหล่งที่ซื้อ (id ห้ามเปลี่ยนหลังเริ่มใช้ · match = คำที่ใช้จัดกลุ่มบิลจากระบบบัญชี)
-//   who: "staff" = พนักงานซื้อเอง · "owner" = เจ้าของซื้อให้
+//   who: "staff" = พนักงานซื้อเอง · "owner" = เจ้าของสั่งให้ (บิลเข้าระบบเอง ไม่ต้องกรอก)
+//   ลำดับในนี้ = ลำดับปุ่มร้านในแท็บ "บิลร้านค้า" · เพิ่มร้านใหม่ = เพิ่ม 1 บรรทัด (ก่อน "อื่นๆ")
 export const BUY_SOURCES = [
   { id: "staff", name: "พนักงานซื้อ", who: "staff", match: [] },
-  { id: "shopee", name: "Shopee", who: "owner", match: ["shopee"] },
-  { id: "lazada", name: "Lazada", who: "owner", match: ["lazada"] },
   { id: "makro", name: "Makro", who: "owner", match: ["makro"] },
   { id: "freshket", name: "Freshket", who: "owner", match: ["freshket"] },
   { id: "lotus", name: "Lotus", who: "owner", match: ["lotus"] },
+  { id: "bigc", name: "Big C", who: "owner", match: ["big c", "bigc", "บิ๊กซี"] },
   { id: "gowholesale", name: "GoWholesale", who: "owner", match: ["gowholesale", "go wholesale"] },
+  { id: "shopee", name: "Shopee", who: "owner", match: ["shopee"] },
+  { id: "lazada", name: "Lazada", who: "owner", match: ["lazada"] },
+  { id: "thaimart", name: "Thaimart", who: "owner", match: ["thaimart"] },
   { id: "other", name: "อื่นๆ", who: "owner", match: [] },
 ];
 export const buySource = (id) => BUY_SOURCES.find((s) => s.id === id) || BUY_SOURCES[BUY_SOURCES.length - 1];
+// บิลจากระบบบัญชี → ร้านไหน (ดูคำใน match จากชื่อแหล่ง/ผู้ขาย · ไม่เข้าพวก = "อื่นๆ")
+export function billSourceId(source, seller) {
+  const t = (String(source || "") + " " + String(seller || "")).toLowerCase();
+  const hit = BUY_SOURCES.find((x) => x.match.some((m) => t.includes(m)));
+  return hit ? hit.id : "other";
+}
 
 // ค่าใช้จ่ายประจำเดือนของร้าน (เพิ่มได้ เช่น ค่าเช่า ค่าเน็ต)
 export const UTILITY_KINDS = [
@@ -53,5 +64,8 @@ export const COOKED_LEFT_CUTOFF_HOUR = 15;
 
 // ดูย้อนหลังกี่วัน (ประวัติการนับ · ของเข้า · รับของ)
 export const HISTORY_DAYS = 60;
+// บิลร้านค้า / ของเข้ารายวัน: ดูย้อนหลังกี่เดือน (นับเดือนนี้ด้วย)
+export const BILL_MONTHS = 6;
+export const INFLOW_MONTHS = 3;
 // นับล่าสุดเก่ากว่ากี่วัน = ขึ้นเตือนในแท็บสต๊อกรวม
 export const COUNT_STALE_DAYS = 8;

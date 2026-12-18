@@ -187,4 +187,10 @@ export async function fixReceive(roundId, r9Id, qty, by) {
 }
 export const fetchSources = () => cached("sources", () => api.rpcStrict("kitchenSources", {}));
 export const fetchOwnerPurchases = (from, to) => cached("ownerbuy:" + from + ":" + to, () => api.rpcStrict("ownerPurchases", { p_from: from, p_to: to }));
+export const fetchInflow = (from, to) => cached("inflow:" + from + ":" + to, () => api.rpcStrict("kitchenInflow", { p_from: from, p_to: to }));
+// วันแรกของเดือน เมื่อย้อนไป n เดือน (0 = เดือนนี้)
+export function monthStart(today, back = 0) {
+  const [y, m] = today.split("-").map(Number), d = new Date(Date.UTC(y, m - 1 - back, 1));
+  return d.toISOString().slice(0, 10);
+}
 export const fetchPrepUse = (from, to) => cached("prepuse:" + from + ":" + to, () => api.rpcStrict("prepUse", { p_from: from, p_to: to }));

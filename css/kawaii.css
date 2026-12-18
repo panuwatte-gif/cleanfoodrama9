@@ -788,12 +788,15 @@ body::before {
    งานครัวพระราม 9 — 6 แท็บในหน้า "เตรียมของ" (pages/prep.js + pages/ops/*.js)
    ทุกคลาสขึ้นต้น ops- · ไม่ทับคลาสของหน้าอื่น
    ============================================================ */
-.ops-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 0 20px 2px; }
+.ops-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 0 20px 2px; }
 .ops-tab { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; padding: 6px 4px; border-radius: 14px;
   border: 1.5px solid var(--border); background: var(--surface); color: var(--text-2); font: 700 13.5px var(--font-ui); cursor: pointer; }
 .ops-tab.on { background: linear-gradient(160deg, var(--primary), var(--primary-dark)); border-color: transparent; color: #fff; box-shadow: var(--shadow-brand); }
 .ops-tab-ic { font-size: 16px; line-height: 1; }
 .ops-tab-t { white-space: nowrap; }
+/* 8 แท็บ 4 คอลัมน์: ไอคอนอยู่บน ชื่ออยู่ล่าง */
+.ops-tab { flex-direction: column; gap: 2px; min-height: 54px; font-size: 11.5px; padding: 6px 2px; }
+.ops-tabs { padding: 0 14px 2px; }
 .ops-page { padding-bottom: 28px; }
 .ops-page .prep-cmp { color: var(--muted, #6B7280); font-weight: 600; }
 .ops-loading { text-align: center; font-size: 13px; color: var(--text-2, #666); padding: 26px 0; }
@@ -865,6 +868,8 @@ select.ops-input { appearance: auto; }
 .ops-stock-q { font-size: 20px; font-weight: 800; flex: none; }
 .ops-stock-q.neg { color: #B42318; }
 .ops-tag.amber { background: #FEF3C7; color: #92400E; }
+.ops-tag.blue { background: #DBEAFE; color: #1E40AF; }
+.ops-line-s .ops-tag { margin-right: 4px; }
 .ops-stock-q.unknown { color: #B45309; }
 .ops-tag { font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
 .ops-tag.red { background: #FEE4E2; color: #B42318; }

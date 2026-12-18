@@ -1,21 +1,20 @@
 // ============================================================
-// pages/ops/buy.js — แท็บ "ซื้อของ"
-//   ส่วนบน  : บันทึกของที่ซื้อเข้าร้าน (พนักงานซื้อเอง หรือของที่เจ้าของสั่งมาส่ง) → บวกเข้าสต๊อกให้เอง
-//   ส่วนกลาง: ประวัติที่บันทึก (แก้ได้ ลบได้)
-//   ส่วนล่าง: บิลที่เจ้าของสั่งให้ (มาจากระบบบัญชี อ่านอย่างเดียว) — กด "รับเข้า" เพื่อดึงมาใส่ฟอร์ม
-//   แหล่งที่ซื้อ แก้ที่ config/kitchenOps.js (BUY_SOURCES)
+// pages/ops/buy.js — แท็บ "พนักงานซื้อ"
+//   ของที่พนักงานซื้อเข้าร้านเอง (ตลาด / ร้านใกล้ร้าน) → บวกเข้าสต๊อกให้เองตามวันที่เลือก
+//   ส่วนบน: ฟอร์มบันทึก · ส่วนล่าง: ประวัติ (แก้ได้ ลบได้)
+//   ของที่เจ้าของสั่งให้ ไม่ต้องกรอกที่นี่ — บิลเข้าระบบเอง ดูที่แท็บ "บิลร้านค้า"
 // ============================================================
 
 import { h } from "../../utils/dom.js";
 import { pi } from "../../components/icons.js";
 import { note, emptyState } from "../../components/components.js";
-import { BUY_SOURCES, buySource, HISTORY_DAYS } from "../../config/kitchenOps.js";
+import { buySource, HISTORY_DAYS } from "../../config/kitchenOps.js";
 import * as svc from "../../services/kitchenService.js";
-import { dayLabel, fmtQty, fmtBaht, who, statusNotes, card, field, textInput, dateInput, selectInput, chips, confirmButton, primaryButton, foot, loadingBox } from "./ui.js";
+import { dayLabel, fmtQty, fmtBaht, who, statusNotes, card, field, textInput, dateInput, selectInput, confirmButton, primaryButton, foot, loadingBox } from "./ui.js";
 
 const FREE = "__free__";   // ตัวเลือก "ของอื่นที่ไม่อยู่ในรายการสต๊อก"
 const blank = () => ({ id: null, log_date: svc.bangkokToday(), source: "staff", item_id: "", title: "", qty: "", unit: "", amount: "", note: "" });
-const st = { items: svc.cachedItems(), rows: null, bills: null, billsErr: false, meta: { fresh: true }, form: blank(), saving: false, seq: 0, openBill: null };
+const st = { items: svc.cachedItems(), rows: null, meta: { fresh: true }, form: blank(), saving: false, seq: 0 };
 
 export function buyBody(ctx) {
   const root = h("div", { class: "page stack ops-page" });
@@ -27,22 +26,15 @@ export function buyBody(ctx) {
 async function reload(root, ctx) {
   const my = ++st.seq, today = svc.bangkokToday(), from = svc.addDays(today, -HISTORY_DAYS);
   if (svc.pendingCount()) await svc.flushOutbox();
-  const [it, lg, ob] = await Promise.all([svc.fetchItems(), svc.fetchLogs("buy", from, today), svc.fetchOwnerPurchases(from, today)]);
+  const [it, lg] = await Promise.all([svc.fetchItems(), svc.fetchLogs("buy", from, today)]);
   if (my !== st.seq) return;
-  st.items = it.data; st.rows = lg.data; st.bills = ob.data || []; st.billsErr = !ob.fresh && !ob.data;
+  st.items = it.data; st.rows = lg.data;
   st.meta = { fresh: it.fresh && lg.fresh, at: lg.at || it.at };
   if (root.isConnected && !root.contains(document.activeElement)) paint(root, ctx);
 }
 
-// บิลจากระบบบัญชี → แหล่งที่ซื้อ (ดูจากคำใน match ของ BUY_SOURCES)
-function billSource(b) {
-  const s = (String(b.source || "") + " " + String(b.seller || "")).toLowerCase();
-  const hit = BUY_SOURCES.find((x) => x.match.some((m) => s.includes(m)));
-  return hit ? hit.id : "other";
-}
-
 function paint(root, ctx) {
-  const f = st.form, today = svc.bangkokToday(), isOwner = ctx.role === "owner";
+  const f = st.form, today = svc.bangkokToday();
   const itemById = new Map(st.items.map((x) => [x.id, x]));
   const kids = [...statusNotes({ fresh: st.meta.fresh, at: st.meta.at, pending: svc.pendingCount(), rejected: svc.rejectedRows().length })];
   const free = f.item_id === FREE, item = itemById.get(f.item_id);
@@ -59,23 +51,18 @@ function paint(root, ctx) {
     st.saving = true; save.disabled = true;
     const row = { id: f.id || svc.newId("buy"), kind: "buy", log_date: f.log_date || today, source: f.source,
       item_id: item ? item.id : null, title: item ? item.name : title, qty, unit, amount,
-      meta: f.bill ? { bill_id: f.bill } : (f.meta || null), note: String(f.note || "").trim() || null, by_name: who(ctx) };
+      meta: f.meta || null, note: String(f.note || "").trim() || null, by_name: who(ctx) };
     let r = null;
     try { r = await svc.saveLogs([row]); } catch (e) { console.error("[buy] save", e); }
     st.saving = false;
     if (!r || !r.saved) { save.disabled = false; ctx.toast && ctx.toast("บันทึกไม่สำเร็จ ลองกดอีกครั้ง", "err"); return; }
     ctx.toast && ctx.toast(r.rejected ? "ระบบไม่รับรายการนี้ แจ้งเจ้าของร้าน" : (r.sent ? "บันทึกแล้ว" : "เก็บไว้ในเครื่องแล้ว · จะส่งเองเมื่อต่อเน็ตได้") + (item ? " · เข้าสต๊อก " + item.name + " +" + fmtQty(qty) + " " + unit : ""), r.rejected ? "err" : undefined);
-    st.form = { ...blank(), log_date: f.log_date, source: f.source };
+    st.form = { ...blank(), log_date: f.log_date };
     if (root.isConnected) { paint(root, ctx); reload(root, ctx); }
   });
 
-  const groupOf = (who) => BUY_SOURCES.filter((s) => s.who === who).map((s) => ({ v: s.id, t: s.name }));
-  const pickSource = (v) => { f.source = v; paint(root, ctx); };
-  kids.push(card({ icon: f.id ? "✏️" : "🛒", title: f.id ? "แก้รายการซื้อ" : "บันทึกของที่ซื้อเข้าร้าน", hint: "ของเข้าร้านเมื่อไหร่ บันทึกตรงนี้ · ระบบบวกเข้าสต๊อกให้เอง ตามวันที่ที่เลือก" },
-    f.bill && note("กำลังรับของจากบิลของเจ้าของ · เลือกให้ตรงกับรายการสต๊อก แล้วกดบันทึก", { iconName: "truck" }),
-    field("ของเข้าวันไหน", dateInput({ value: f.log_date, max: today, onChange: (v) => { f.log_date = v > today ? today : v; } })).node,
-    h("div", { class: "ops-field" }, h("span", { class: "ops-label" }, "พนักงานซื้อเอง"), chips({ value: f.source, options: groupOf("staff"), onChange: pickSource })),
-    h("div", { class: "ops-field" }, h("span", { class: "ops-label" }, "เจ้าของซื้อให้ (ของมาส่ง)"), chips({ value: f.source, options: groupOf("owner"), onChange: pickSource })),
+  kids.push(card({ icon: f.id ? "✏️" : "🛒", title: f.id ? "แก้รายการซื้อ" : "บันทึกของที่พนักงานซื้อเอง", hint: "ซื้อของเข้าร้านเมื่อไหร่ บันทึกตรงนี้ · ระบบบวกเข้าสต๊อกให้เอง · ของที่เจ้าของสั่งมาส่ง ไม่ต้องกรอก" },
+    field("ซื้อวันไหน", dateInput({ value: f.log_date, max: today, onChange: (v) => { f.log_date = v > today ? today : v; } })).node,
     field("ซื้ออะไร", selectInput({ value: f.item_id, onChange: (v) => { f.item_id = v; paint(root, ctx); },
       options: [{ v: "", t: "– เลือกรายการ –" },
         ...st.items.filter((x) => x.active !== false || x.id === f.item_id).map((x) => ({ v: x.id, t: x.name + " (" + x.unit + ")", group: x.grp })),
@@ -88,13 +75,13 @@ function paint(root, ctx) {
     free && field("ราคารวม (บาท)", textInput({ value: f.amount, numeric: true, placeholder: "ไม่รู้เว้นว่าง", onInput: (v) => { f.amount = v; } })).node,
     field("หมายเหตุ", textInput({ value: f.note, placeholder: "เช่น ร้านที่ซื้อ / เลขบิล", onInput: (v) => { f.note = v; } })).node,
     save,
-    (f.id || f.bill) && h("button", { type: "button", class: "btn btn-block prep-cancel", onClick: () => { st.form = blank(); paint(root, ctx); } }, "ยกเลิก"),
+    f.id && h("button", { type: "button", class: "btn btn-block prep-cancel", onClick: () => { st.form = blank(); paint(root, ctx); } }, "ยกเลิก"),
   ));
 
   // ---------- ประวัติที่บันทึก ----------
   if (st.rows == null) { root.replaceChildren(...kids, loadingBox()); return; }
   if (!st.rows.length) {
-    kids.push(emptyState({ iconName: "cart", title: "ยังไม่มีรายการซื้อใน " + HISTORY_DAYS + " วันล่าสุด", sub: "บันทึกรายการแรกจากฟอร์มด้านบน", compact: true }));
+    kids.push(emptyState({ iconName: "cart", title: "ยังไม่มีรายการซื้อใน " + HISTORY_DAYS + " วันล่าสุด", sub: "ซื้อของเข้าร้านเมื่อไหร่ บันทึกจากฟอร์มด้านบน", compact: true }));
   } else {
     const byDate = new Map();
     for (const r of st.rows) (byDate.get(r.log_date) || byDate.set(r.log_date, []).get(r.log_date)).push(r);
@@ -124,36 +111,6 @@ function paint(root, ctx) {
     }
   }
 
-  // ---------- บิลที่เจ้าของสั่งให้ (จากระบบบัญชี) ----------
-  const bills = st.bills || [];
-  const received = new Set((st.rows || []).map((r) => r.meta && r.meta.bill_id).filter(Boolean));
-  if (bills.length) {
-    kids.push(note("ด้านล่างคือบิลที่เจ้าของสั่งให้สาขา (ดึงมาจากระบบบัญชีทุกคืน) · ของมาถึงร้านแล้ว กด รับเข้า ที่รายการนั้น เพื่อบวกเข้าสต๊อก", { iconName: "truck" }));
-    for (const src of BUY_SOURCES.filter((s) => s.who === "owner")) {
-      const list = bills.filter((b) => billSource(b) === src.id).sort((a, b) => (a.d < b.d ? 1 : -1));
-      if (!list.length) continue;
-      const total = list.reduce((s, b) => s + (Number(b.paid) || 0), 0);
-      kids.push(card({ icon: "🧾", title: src.name, right: list.length + " บิล" + (isOwner && total ? " · " + fmtBaht(total) + " บาท" : "") },
-        list.map((b) => {
-          const open = st.openBill === b.bill_id, items = Array.isArray(b.items) ? b.items : [];
-          return h("div", { class: "ops-bill" },
-            h("button", { type: "button", class: "ops-rowbtn" + (open ? " on" : ""), onClick: () => { st.openBill = open ? null : b.bill_id; paint(root, ctx); } },
-              h("span", { class: "ops-rowbtn-t" }, dayLabel(b.d, { short: true }) + (b.seller ? " · " + b.seller : "")),
-              h("span", { class: "ops-rowbtn-s" }, items.length + " รายการ" + (isOwner && b.paid != null ? " · " + fmtBaht(b.paid) + " บาท" : "") + (received.has(b.bill_id) ? " · รับเข้าแล้วบางส่วน" : "")),
-              pi(open ? "chevd" : "chev", 15)),
-            open && h("div", { class: "ops-bill-items" }, items.length ? items.map((x) => h("div", { class: "ops-line" },
-              h("div", { class: "ops-line-main" }, h("div", { class: "ops-line-t sm" }, x.name || "–")),
-              h("div", { class: "ops-line-q tnum sm" }, fmtQty(x.qty)),
-              h("div", { class: "ops-line-u" }, x.unit || ""),
-              h("div", { class: "ops-line-act" }, h("button", { type: "button", class: "btn btn-soft ops-mini wide", onClick: () => {
-                st.form = { ...blank(), log_date: today, source: src.id, item_id: "", title: String(x.name || "").slice(0, 80), qty: x.qty == null ? "" : String(Number(x.qty)), unit: x.unit || "", note: "จากบิล " + dayLabel(b.d, { short: true }) + " · " + String(x.name || "").slice(0, 60), bill: b.bill_id };
-                paint(root, ctx); window.scrollTo(0, 0);
-              } }, "รับเข้า")))) : h("div", { class: "ops-hint" }, "บิลนี้ไม่มีรายละเอียดรายการ")));
-        })));
-    }
-  } else if (st.bills && !st.billsErr) {
-    kids.push(foot("ไม่มีบิลที่เจ้าของสั่งให้สาขาใน " + HISTORY_DAYS + " วันล่าสุด"));
-  }
-  kids.push(foot("บิลของเจ้าของ: หน้านี้ไม่บวกเข้าสต๊อกให้เอง เพราะชื่อสินค้าในบิลไม่ตรงกับชื่อที่ร้านนับ · ต้องกด รับเข้า ทีละรายการ" + (isOwner ? "" : " · ราคาเห็นเฉพาะเจ้าของ")));
+  kids.push(foot("ของที่เจ้าของสั่งให้ (Makro, Freshket, Shopee ฯลฯ) เข้าระบบเอง ดูได้ที่แท็บ บิลร้านค้า · ของเข้าทุกทางรวมกัน ดูที่แท็บ ของเข้ารายวัน"));
   root.replaceChildren(...kids);
 }
