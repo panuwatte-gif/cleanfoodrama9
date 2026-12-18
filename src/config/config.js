@@ -77,6 +77,8 @@ export const CONFIG = {
     kitchenStock: "rama9_kitchen_stock",       // ยอดคงเหลือ ณ สิ้นวันที่เลือก
     kitchenPeriods: "rama9_kitchen_periods",   // สถิติส่วนต่างต่อรอบนับ
     kitchenDelivery: "rama9_kitchen_delivery", // ของที่ทองหล่อส่งมา (เฉพาะจำนวน)
+    receiveFixes: "rama9_receive_fixes",       // บรรทัดที่พระราม9 แก้จำนวนรับจริง (จำนวนที่ส่ง · ใครแก้)
+    receiveFix: "rama9_receive_fix",           // แก้จำนวนรับจริง → แก้ที่บรรทัดส่งของของครัวทองหล่อ (ตัวเลขเดียวกันทั้งสองฝั่ง)
     kitchenSources: "rama9_kitchen_sources",   // ตัวเลือกสำหรับผูกรายการ
     ownerPurchases: "rama9_owner_purchases",   // บิลที่เจ้าของซื้อให้ (จากระบบบัญชี)
     prepUse: "rama9_prep_use",                 // ยอดขายจริงเป็นกรัมต่อเนื้อสัตว์ต่อวัน

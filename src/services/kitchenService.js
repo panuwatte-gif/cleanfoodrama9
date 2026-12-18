@@ -179,6 +179,12 @@ export const voidLog = (row) => saveLogs([{ ...row, void: true }]);
 export const fetchStock = (date) => cached("stock:" + date, () => api.rpcStrict("kitchenStock", { p_date: date }));
 export const fetchPeriods = (date) => cached("periods:" + date, () => api.rpcStrict("kitchenPeriods", { p_date: date }));
 export const fetchDelivery = (from, to) => cached("delivery:" + from + ":" + to, () => api.rpcStrict("kitchenDelivery", { p_from: from, p_to: to }));
+export const fetchReceiveFixes = (from, to) => cached("recvfix:" + from + ":" + to, () => api.rpcStrict("receiveFixes", { p_from: from, p_to: to }));
+// แก้จำนวนที่รับจริง (ต้องมีเน็ต · ไม่เข้าคิวรอส่ง เพราะแก้ข้อมูลของครัวทองหล่อโดยตรง) · คืน { ok, error }
+export async function fixReceive(roundId, r9Id, qty, by) {
+  try { await api.rpcStrict("receiveFix", { p_round: roundId, p_r9_id: r9Id, p_qty: qty, p_by: by }); return { ok: true }; }
+  catch (e) { return { ok: false, error: e && e.dbCode ? String(e.message || "ระบบไม่รับ") : "ต่อเน็ตไม่ได้ ลองใหม่ตอนมีสัญญาณ" }; }
+}
 export const fetchSources = () => cached("sources", () => api.rpcStrict("kitchenSources", {}));
 export const fetchOwnerPurchases = (from, to) => cached("ownerbuy:" + from + ":" + to, () => api.rpcStrict("ownerPurchases", { p_from: from, p_to: to }));
 export const fetchPrepUse = (from, to) => cached("prepuse:" + from + ":" + to, () => api.rpcStrict("prepUse", { p_from: from, p_to: to }));
