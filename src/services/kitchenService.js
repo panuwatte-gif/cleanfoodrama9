@@ -193,4 +193,5 @@ export function monthStart(today, back = 0) {
   const [y, m] = today.split("-").map(Number), d = new Date(Date.UTC(y, m - 1 - back, 1));
   return d.toISOString().slice(0, 10);
 }
+export const fetchPrepPeak = (from, to, h1, h2) => cached("preppeak:" + from + ":" + to + ":" + h1 + ":" + h2, () => api.rpcStrict("prepPeak", { p_from: from, p_to: to, p_h1: h1, p_h2: h2 }));
 export const fetchPrepUse = (from, to) => cached("prepuse:" + from + ":" + to, () => api.rpcStrict("prepUse", { p_from: from, p_to: to }));

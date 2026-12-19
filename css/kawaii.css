@@ -886,3 +886,11 @@ select.ops-input { appearance: auto; }
 .ops-page .prep-row { align-items: center; cursor: default; }
 .ops-page .prep-name { display: block; }
 .ops-page .prep-name > span { display: block; white-space: normal; overflow: visible; text-overflow: clip; font: 600 11.5px/1.4 var(--font-ui); color: var(--muted, #6B7280); margin-top: 2px; }
+
+/* เตรียมของ: กล่องอธิบาย "ทำไมต้องทำ" + ลำดับเวลา */
+.prep-why { background: var(--surface); border: 1.5px solid var(--border); border-radius: var(--r-lg); padding: 14px 16px; box-shadow: var(--shadow-sm); }
+.prep-why-t { font: 800 15px var(--font-display); color: var(--text); margin-bottom: 6px; }
+.prep-why-b { font-size: 13px; line-height: 1.5; color: var(--text-2); margin-bottom: 4px; }
+.prep-steps { margin-top: 10px; border-top: 1px dashed var(--border); padding-top: 8px; display: grid; gap: 6px; font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
+.prep-steps > div { display: grid; grid-template-columns: 92px 1fr; gap: 8px; }
+.prep-steps b { color: var(--primary-deep); font-weight: 800; }

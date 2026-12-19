@@ -13,8 +13,11 @@ import * as api from "../api/apiClient.js";
 import { load, save } from "../utils/storage.js";
 
 const CACHE_KEY = "kops:prepView";
-export const DEFAULT_RULE = { days: 7, bufferPct: 10, roundTo: 50 };
-export const RULE_LIMITS = { days: [1, 14], bufferPct: [0, 100] };   // ขอบเขตที่กรอกได้
+// primeFrom/primeTo = ช่วงเร่งด่วน (ชั่วโมง เวลาไทย: ตั้งแต่ primeFrom ถึงก่อน primeTo) · cookPct = ทำสุกกี่ % ของวันปกติช่วงเร่งด่วน
+// cookMin = ต่ำกว่านี้ไม่ต้องทำสุกไว้ (ผัดตามออเดอร์)
+export const DEFAULT_RULE = { days: 7, bufferPct: 10, roundTo: 50, primeFrom: 10, primeTo: 13, cookPct: 100, cookMin: 100 };
+export const RULE_LIMITS = { days: [1, 14], bufferPct: [0, 100], primeFrom: [5, 20], primeTo: [6, 23], cookPct: [30, 200] };
+export const RULE_LABELS = { days: "ดูย้อนหลังกี่วัน", bufferPct: "เผื่อกี่ %", primeFrom: "ช่วงเร่งด่วนเริ่มกี่โมง", primeTo: "ช่วงเร่งด่วนจบกี่โมง", cookPct: "ทำสุกกี่ % ของวันปกติ" };   // ขอบเขตที่กรอกได้
 export const USE_LOOKBACK_DAYS = 14;                                   // ดึงยอดขายย้อนหลังกี่วัน (ต้อง ≥ days สูงสุด)
 
 const clamp = (n, [lo, hi], dflt) => { const v = Number(n); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dflt; };
@@ -32,8 +35,12 @@ const cleanSide = (o) => {
 // รูปร่างที่ใช้ได้เสมอ (ข้อมูลผิดรูป/ไม่มี → ค่าตั้งต้น · กันหน้าจอพัง)
 export function normalizeView(v) {
   const r = (v && v.rule) || {};
+  const primeFrom = Math.round(clamp(r.primeFrom, RULE_LIMITS.primeFrom, DEFAULT_RULE.primeFrom));
+  let primeTo = Math.round(clamp(r.primeTo, RULE_LIMITS.primeTo, DEFAULT_RULE.primeTo));
+  if (primeTo <= primeFrom) primeTo = primeFrom + 1;
   return {
-    rule: { days: Math.round(clamp(r.days, RULE_LIMITS.days, DEFAULT_RULE.days)), bufferPct: clamp(r.bufferPct, RULE_LIMITS.bufferPct, DEFAULT_RULE.bufferPct), roundTo: Number(r.roundTo) > 0 ? Number(r.roundTo) : DEFAULT_RULE.roundTo },
+    rule: { days: Math.round(clamp(r.days, RULE_LIMITS.days, DEFAULT_RULE.days)), bufferPct: clamp(r.bufferPct, RULE_LIMITS.bufferPct, DEFAULT_RULE.bufferPct), roundTo: Number(r.roundTo) > 0 ? Number(r.roundTo) : DEFAULT_RULE.roundTo,
+      primeFrom, primeTo, cookPct: clamp(r.cookPct, RULE_LIMITS.cookPct, DEFAULT_RULE.cookPct), cookMin: Number(r.cookMin) >= 0 && r.cookMin != null ? Number(r.cookMin) : DEFAULT_RULE.cookMin },
     thaw: cleanSide(v && v.thaw), cook: cleanSide(v && v.cook),
   };
 }
@@ -73,6 +80,29 @@ export function thawByRule(use, today, rule, sheetList, addDays) {
   const order = [...new Set([...(sheetList || []).map((x) => x.name), ...Object.keys(peak).sort((a, b) => peak[b] - peak[a])])];
   const items = order.filter((n) => peak[n] > 0).map((name) => ({ name, peak: peak[name], g: ceilTo(peak[name] * (1 + rule.bufferPct / 100), rule.roundTo) }));
   return { items, fromRule: true };
+}
+// ทำสุกล่วงหน้าตามกติกา = "วันปกติ" ของช่วงเร่งด่วน (ค่ากลางของ days วันล่าสุด · วันที่ไม่มีขาย = 0) × cookPct
+//   ใช้ค่ากลาง ไม่ใช่ค่าสูงสุด: ของที่ทำสุกต้องขายหมดในวันนั้นแน่ ส่วนที่เกินวันปกติค่อยผัดสด
+//   peak = { "YYYY-MM-DD": { ชื่อ: กรัม } } เฉพาะช่วงเร่งด่วน · dates = วันที่มีออเดอร์ช่วงนั้น
+//   คืน { items:[{name,g,typ,max}], skipped:[ชื่อ], fromRule }
+export function cookByRule(peak, today, rule, sheetList, addDays) {
+  const from = addDays(today, -rule.days);
+  const days = Object.keys(peak || {}).filter((d) => d >= from && d < today).sort();
+  if (!days.length) return { items: (sheetList || []).map((x) => ({ ...x })), skipped: [], fromRule: false };
+  const names = [...new Set(days.flatMap((d) => Object.keys(peak[d])))];
+  const stat = {};
+  for (const n of names) {
+    const v = days.map((d) => Number(peak[d][n]) || 0).sort((a, b) => a - b);
+    const mid = v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2;
+    stat[n] = { typ: mid, max: v[v.length - 1] };
+  }
+  const order = [...new Set([...(sheetList || []).map((x) => x.name), ...names.sort((a, b) => stat[b].typ - stat[a].typ)])].filter((n) => stat[n]);
+  const items = [], skipped = [];
+  for (const name of order) {
+    const g = ceilTo(stat[name].typ * rule.cookPct / 100, rule.roundTo);
+    if (stat[name].typ <= 0 || g < rule.cookMin) skipped.push(name); else items.push({ name, g, typ: stat[name].typ, max: stat[name].max });
+  }
+  return { items, skipped, fromRule: true };
 }
 // ใส่การตั้งค่าของเจ้าของทับ: ซ่อน → ย้ายไป hidden · กำหนดเอง → ใช้ตัวเลขนั้น (จำตัวเลขระบบไว้ที่ auto)
 export function applyView(items, side) {

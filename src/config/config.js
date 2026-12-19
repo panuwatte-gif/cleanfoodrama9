@@ -84,6 +84,7 @@ export const CONFIG = {
     kitchenInflow: "rama9_kitchen_inflow",     // ของเข้าทุกทาง (ทองหล่อส่ง · บิลเจ้าของ · พนักงานซื้อ)
     ownerPurchases: "rama9_owner_purchases",   // บิลที่เจ้าของซื้อให้ (จากระบบบัญชี)
     prepViewSave: "rama9_prep_view_save",      // เจ้าของบันทึกการตั้งค่าหน้าเตรียมของ (ซ่อน/กำหนดตัวเลข/กติกาของละลาย)
+    prepPeak: "rama9_prep_peak",               // กรัมเนื้อสัตว์ที่ขายเฉพาะช่วงเวลาเร่งด่วนต่อวัน + จำนวนออเดอร์ช่วงนั้น
     prepUse: "rama9_prep_use",                 // ยอดขายจริงเป็นกรัมต่อเนื้อสัตว์ต่อวัน
   },
 
