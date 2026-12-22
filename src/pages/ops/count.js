@@ -140,6 +140,8 @@ function paint(root, ctx) {
     kids.push(note("กรอกเฉพาะรายการที่นับ · ช่องที่เว้นว่างจะไม่ถูกบันทึก · ของหมดให้กรอก 0", { iconName: "scale" }));
   }
 
+  // ปุ่มเพิ่ม/แก้รายการ อยู่บนสุดของรายการด้วย (เดิมอยู่ล่างสุดใต้ประวัติ พนักงานหาไม่เจอ)
+  if (shown.length) kids.push(softButton("ไม่มีรายการที่จะนับ? เพิ่ม / แก้รายการ", () => { st.sub = "items"; paint(root, ctx); window.scrollTo(0, 0); }, { icon: "edit" }));
   if (!shown.length) kids.push(st.loaded ? note("ยังไม่มีรายการให้นับ · กด เพิ่ม/แก้รายการ ด้านล่าง", { amber: true }) : loadingBox());
   for (const g of svc.groupItems(shown, { activeOnly: false })) {
     kids.push(card({ icon: groupIcon(g.name), title: g.name, right: g.items.length + " รายการ" }, g.items.map(row)));
