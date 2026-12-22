@@ -26,6 +26,8 @@ const BODIES = { prep: prepBody, count: countBody, receive: receiveBody, buy: bu
 const sh = { tab: OPS_TABS[0].id };   // แท็บที่เปิดอยู่ (จำไว้ตลอดที่แอปเปิด)
 
 export function prepScreen(ctx) {
+  // เปิดมาจากปุ่มอื่นพร้อมระบุแท็บ (เช่น ปุ่ม "ตรวจนับสินค้าคงเหลือ" หน้าแรก → แท็บ นับสต๊อก)
+  if (ctx && ctx.tab && BODIES[ctx.tab]) sh.tab = ctx.tab;
   const root = h("div", { class: "page-wrap", "data-screen-label": "prep" });
   paint(root, ctx);
   return root;

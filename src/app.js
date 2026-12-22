@@ -27,7 +27,6 @@ import { sheet, toastNode, dashSheetBody } from "./components/sheet.js";
 import { homeScreen } from "./pages/home.js";
 import { moreScreen, accountScreen } from "./pages/more.js";
 import { placeholderScreen, tabPlaceholder } from "./pages/placeholder.js";
-import { countScreen } from "./pages/count.js";
 import { orderRecvScreen } from "./pages/orderrecv.js";
 import { wasteScreen } from "./pages/waste.js";
 import { stockListScreen } from "./pages/stocklist.js";
@@ -196,7 +195,8 @@ function renderContent() {
     // จอจริงเฟส 1 (พนักงานหลัก) + เฟส 2 (เจ้าของ: ข้อมูลกลาง/ตั้งค่า/สูตร/ประวัติ)
   const sctx = { go, back, role: role(), toast: showToast, shopCtx, theme: S.theme, setTheme, user: liveUser() };
     switch (r.name) {
-      case "count":         return countScreen(sctx);
+      // นับสต๊อกมีที่เดียว = แท็บ "นับสต๊อก" ในหน้าเตรียมของ (หน้านับแบบเก่ารายการไม่ครบ เลิกใช้)
+      case "count":         return prepScreen({ ...sctx, tab: "count" });
       case "orderrecv":     return orderRecvScreen({ ...sctx, mode: r.mode });
       case "waste":         return wasteScreen(sctx);
       case "stocklist":     return stockListScreen({ ...sctx, low: r.low });
