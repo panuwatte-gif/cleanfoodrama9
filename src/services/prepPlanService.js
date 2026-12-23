@@ -4,7 +4,7 @@
 // ตัวเลขคำนวณที่ Google Apps Script ของชีตพระราม9 ทุกคืนหลังปิดร้าน
 // (สูตรและค่าที่ปรับได้อยู่ที่แท็บ เตรียมของ_ตั้งค่า ในชีต — ที่เดียว)
 // แล้วเขียนลงตาราง prepPlan: 1 แถว = 1 วัน · id = YYYY-MM-DD
-//   data = { date, cook:[{name,g}], thaw:[{name,g}], bills, stores:[..],
+//   data = { date, cook:[{name,g}], thaw:[{name,g}], rice:[{name,raw,cooked,parts:[{name,g}]}], bills, stores:[..],
 //            salesThrough, computedAt, thawTimes, cookPct, noCook:[..] }
 //
 // แอปไม่คิดเลขเอง และไม่เขียนกลับ → ห้ามใส่ collection นี้ใน data/backend.js
@@ -29,6 +29,14 @@ export function addDays(iso, n) {
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
 }
 
+// ข้าวที่ต้องหุง: [{ name, raw, cooked, parts:[{name,g}] }] · raw/cooked = กรัมข้าวสาร/ข้าวสุก · ชุดเก่าที่ยังไม่มีข้าว = []
+function riceList(a, list) {
+  return (Array.isArray(a) ? a : [])
+    .filter((x) => x && typeof x.name === "string" && Number(x.raw) > 0)
+    .map((x) => ({ name: x.name, raw: Number(x.raw), cooked: Number(x.cooked) || 0, parts: list(x.parts) }))
+    .filter((x) => x.parts.length > 0);
+}
+
 // แถวจากฐานข้อมูล → { "YYYY-MM-DD": data } (ทิ้งแถวที่รูปร่างผิด กันหน้าจอพัง)
 export function toPlanMap(rows) {
   const out = {};
@@ -38,7 +46,7 @@ export function toPlanMap(rows) {
     const list = (a) => (Array.isArray(a) ? a : [])
       .filter((x) => x && typeof x.name === "string" && Number(x.g) > 0)
       .map((x) => ({ name: x.name, g: Number(x.g) }));
-    out[r.id] = { ...d, date: r.id, cook: list(d.cook), thaw: list(d.thaw) };
+    out[r.id] = { ...d, date: r.id, cook: list(d.cook), thaw: list(d.thaw), rice: riceList(d.rice, list) };
   }
   return out;
 }

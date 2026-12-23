@@ -21,6 +21,7 @@ import { toggle } from "../../components/components.js";
 import { dayLabel, who, foot, card, field, textInput, primaryButton, softButton } from "./ui.js";
 
 const grams = (g) => Math.round(Number(g) || 0).toLocaleString("en-US");
+const RICE_PER_DISH_G = 150;   // ข้าวสุกต่อ 1 จานมาตรฐาน (ใช้แปลงเป็น "ราวกี่จาน" ให้อ่านง่ายเท่านั้น)
 
 // left = ของสุกที่เหลือของเช้าวันนี้ (null = ไม่มีใครกรอก → ใช้ตัวเลขเต็ม) · use = { "YYYY-MM-DD": { ชื่อ: กรัม } }
 const pst = { map: {}, fresh: false, loading: false, seq: 0, left: null, leftOpen: false, leftVals: {}, leftSaving: false, use: {}, peak: {}, peakOrders: {}, peakKey: "",
@@ -247,6 +248,18 @@ function paint(root, ctx) {
   }));
   const noCook = [...new Set([...cookR.skipped, ...cookV.hidden, ...(cookR.fromRule ? [] : (p.src.noCook || []).filter(Boolean))])];
   if (noCook.length) kids.push(foot("ไม่ต้องทำสุกไว้ก่อน (ช่วงเร่งด่วนขายน้อย ผัดตอนสั่ง): " + noCook.join(", ")));
+
+  // ข้าวที่ต้องหุงวันนี้: สคริปต์ของชีตคิดจากยอดที่คาดว่าขายทั้งวัน แล้วแตกเป็นข้าวสารตามสูตรผสม (แท็บ ตั้งค่า ในชีต)
+  for (const r of (p.cookDay && p.cookDay.rice) || []) {
+    const mix = r.parts.length > 1;
+    kids.push(listCard({
+      tone: "green", icon: "🍚",
+      title: "หุง" + r.name + "วันนี้" + (mix ? " · สูตรผสม" : ""),
+      sub: "ตวงข้าวสารตามนี้" + (mix ? " รวม " + grams(r.raw) + " กรัม" : "") + " · ได้ข้าวสุกประมาณ " + grams(r.cooked) + " กรัม (ราว " + Math.round(r.cooked / RICE_PER_DISH_G) + " จาน)"
+        + " · ตัวเลข = ที่คาดว่าขายทั้งวัน แบ่งหุงเป็นรอบได้ หมดแล้วหุงเพิ่ม",
+      items: r.parts.map((x) => ({ name: x.name + " (ข้าวสาร)", g: x.g })), emptyText: "",
+    }));
+  }
 
   kids.push(listCard({
     tone: "blue", icon: "❄️",
