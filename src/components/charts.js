@@ -139,6 +139,39 @@ export function pieChart(segs, { size = 132, thickness = 26 } = {}) {
   return svg;
 }
 
+/* ---------- แท่งซ้อน 2 ชั้นรายวัน: a = ส่วนล่าง (สีเข้ม) · b = ส่วนบน (สีอ่อน) · dim = วันนอกช่วงที่เลือก (จาง)
+   data = [{ label, a, b, dim }] ---------- */
+export function stackBars(data, { h = 132, colorA = "#2F9E6B", colorB = "#BFE6CF" } = {}) {
+  const W = 320, H = h, padT = 12, padB = 18, padR = 4, padL = 22;
+  const n = data.length || 1;
+  const max = niceCeil(Math.max(...data.map((d) => (d.a || 0) + (d.b || 0)), 1));
+  const base = H - padB, innerW = W - padL - padR;
+  const gap = Math.min(6, innerW / n * 0.25);
+  const bw = Math.max(3, (innerW - gap * (n - 1)) / n);
+  const y = (v) => padT + (1 - v / max) * (H - padT - padB);
+  const svg = svgEl("svg", { class: "barchart", viewBox: `0 0 ${W} ${H}` });
+  svg.style.height = H + "px";
+  [0, 0.5, 1].forEach((t) => {
+    const gv = max * t, gy = y(gv);
+    svg.appendChild(svgEl("line", { class: t === 0 ? "axis" : "grid-r", x1: padL, y1: gy, x2: W - padR, y2: gy }));
+    const lb = svgEl("text", { class: "tick-r", x: padL - 3, y: gy + 3, "text-anchor": "end" });
+    lb.textContent = kLabel(gv);
+    svg.appendChild(lb);
+  });
+  const every = Math.ceil(n / 7) || 1;
+  data.forEach((d, i) => {
+    const x = padL + i * (bw + gap), a = d.a || 0, b = d.b || 0, op = d.dim ? 0.38 : 1;
+    if (b > 0) svg.appendChild(svgEl("rect", { x: x.toFixed(1), y: y(a + b).toFixed(1), width: bw.toFixed(1), height: Math.max(1, y(a) - y(a + b)).toFixed(1), fill: colorB, opacity: op }));
+    if (a > 0) svg.appendChild(svgEl("rect", { x: x.toFixed(1), y: y(a).toFixed(1), width: bw.toFixed(1), height: Math.max(1, base - y(a)).toFixed(1), fill: colorA, opacity: op }));
+    if (i % every === 0 || i === n - 1) {
+      const t = svgEl("text", { class: "axis-lbl", x: (x + bw / 2).toFixed(1), y: H - 5, "text-anchor": "middle" });
+      t.textContent = d.label;
+      svg.appendChild(t);
+    }
+  });
+  return svg;
+}
+
 /* ---------- แท่งเดี่ยว: ยอดขายรวมรายวัน (สเกลของตัวเอง) ---------- */
 export function barChart(data, { h = 118, color = "#7BC8A0" } = {}) {
   const W = 320, H = h, padT = 12, padB = 18, padR = 4, padL = 22;

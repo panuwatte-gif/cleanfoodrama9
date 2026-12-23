@@ -894,3 +894,33 @@ select.ops-input { appearance: auto; }
 .prep-steps { margin-top: 10px; border-top: 1px dashed var(--border); padding-top: 8px; display: grid; gap: 6px; font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
 .prep-steps > div { display: grid; grid-template-columns: 92px 1fr; gap: 8px; }
 .prep-steps b { color: var(--primary-deep); font-weight: 800; }
+
+/* ---------- แท็บ "ขายรายเมนู" (pages/ops/menuSales.js) ---------- */
+.ms-gap { height: 8px; }
+.ms-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0 4px; }
+.ms-kpi { background: var(--surface-2, #F5FAF7); border-radius: 12px; padding: 8px 4px; text-align: center; display: flex; flex-direction: column; gap: 2px; }
+.ms-kpi b { font-size: 18px; line-height: 1.1; color: var(--text); font-variant-numeric: tabular-nums; }
+.ms-kpi span { font-size: 10.5px; color: var(--text-2); white-space: nowrap; }
+.ms-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; color: var(--text-2); margin: 2px 0 8px; }
+.ms-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.ms-dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.ms-a { background: #2F9E6B; } .ms-b { background: #BFE6CF; } .ms-dim { background: #2F9E6B; opacity: .38; }
+.ms-table { margin-top: 10px; }
+.ms-row { display: grid; grid-template-columns: minmax(0, 1fr) 50px 50px 62px; column-gap: 4px; row-gap: 5px; align-items: center; width: 100%; padding: 9px 0; background: none; border: 0; border-top: 1px solid var(--border); text-align: left; font: inherit; color: var(--text); cursor: pointer; }
+.ms-headrow { cursor: default; border-top: 0; padding: 4px 0 6px; font-size: 11px; color: var(--text-2); font-weight: 700; }
+.ms-name { display: flex; gap: 7px; align-items: flex-start; min-width: 0; }
+.ms-rank { flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--surface-2, #F5FAF7); color: var(--text-2); font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.ms-nm { font-size: 13px; line-height: 1.35; font-weight: 600; overflow-wrap: anywhere; }
+.ms-tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--surface-2, #F5FAF7); border: 1px solid var(--border); font-style: normal; font-size: 10.5px; font-weight: 600; color: var(--text-2); white-space: nowrap; }
+.ms-num { text-align: right; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ms-headrow .ms-num, .ms-headrow .ms-tr { font-size: 11px; }
+.ms-num.ms-p { color: #1F7A50; }
+.ms-tr { text-align: right; font-size: 11.5px; font-weight: 700; color: var(--text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ms-up { color: #1F7A50; } .ms-down { color: #C0453A; } .ms-new { color: #B26A00; }
+.ms-bar { grid-column: 1 / -1; position: relative; height: 7px; border-radius: 4px; background: var(--surface-2, #F1F5F3); overflow: hidden; }
+.ms-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; }
+.ms-bar-q { background: #BFE6CF; } .ms-bar-p { background: #2F9E6B; }
+.ms-row.on .ms-nm { color: var(--primary-dark, #1F7A50); }
+.ms-detail { padding: 2px 0 10px; }
+.ms-facts { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-bottom: 6px; }
+.ms-facts span { font-size: 11.5px; padding: 3px 8px; border-radius: 999px; background: var(--surface-2, #F5FAF7); color: var(--text-2); }

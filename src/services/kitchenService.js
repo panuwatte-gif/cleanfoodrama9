@@ -194,4 +194,6 @@ export function monthStart(today, back = 0) {
   return d.toISOString().slice(0, 10);
 }
 export const fetchPrepPeak = (from, to, h1, h2) => cached("preppeak:" + from + ":" + to + ":" + h1 + ":" + h2, () => api.rpcStrict("prepPeak", { p_from: from, p_to: to, p_h1: h1, p_h2: h2 }));
+// ยอดขายรายเมนู → { from, to, h1, h2, excluded, days:[{d,s,n,np}], rows:[{d,s,m,q,p}] } (q = ทั้งวัน · p = ช่วงเร่งด่วน)
+export const fetchMenuSales = (from, to, h1, h2) => cached("menusales:" + from + ":" + to + ":" + h1 + ":" + h2, () => api.rpcStrict("menuSales", { p_from: from, p_to: to, p_h1: h1, p_h2: h2 }));
 export const fetchPrepUse = (from, to) => cached("prepuse:" + from + ":" + to, () => api.rpcStrict("prepUse", { p_from: from, p_to: to }));
