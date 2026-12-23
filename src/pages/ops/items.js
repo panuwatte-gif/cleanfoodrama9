@@ -72,6 +72,9 @@ function form(root, ctx, onBack) {
       } })).node,
       field("1 " + (e.unit || "หน่วย") + " = กี่ กก. / ขวด / แผง ของระบบ", textInput({ value: e.src_per == null ? "1" : String(e.src_per), numeric: true, onInput: (v) => { e.src_per = v; } }),
         { hint: "หน่วยเดียวกับระบบให้ใส่ 1 · เช่น ซอส 1 ถุง หนัก 1.5 กก. ให้ใส่ 1.5" }).node,
+      h("div", { class: "ops-toggle" }, h("span", null, "แจ้งเตือนเมื่อหมด / ใกล้หมด"), toggle(e.alert_off !== true, (on) => { e.alert_off = !on; root.replaceChildren(form(root, ctx, onBack)); })),
+      e.alert_off !== true && field("เตือนเมื่อเหลือไม่เกิน (" + (e.unit || "หน่วย") + ")", textInput({ value: e.min_qty == null ? "" : String(e.min_qty), numeric: true, placeholder: "เว้นว่าง = ระบบคิดให้", onInput: (v) => { e.min_qty = v; } }),
+        { hint: "เว้นว่าง = ระบบเตือนเมื่อของเหลือพอใช้ไม่ถึง 2 วัน (คิดจากยอดขาย) · รายการที่ระบบตัดเองไม่ได้ เช่น ผัก ถุง กล่อง ให้ใส่ตัวเลขเอง ไม่อย่างนั้นจะเตือนเฉพาะตอนหมด" }).node,
       (src.r9 || []).length ? h("details", { class: "ops-details" },
         h("summary", null, "ของที่ทองหล่อส่งมา ตัวไหนเข้ารายการนี้ (" + (e.r9_ids || []).length + ")"),
         (src.r9 || []).map((x) => {

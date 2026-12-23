@@ -76,6 +76,7 @@ export const CONFIG = {
   // ที่เดียวที่ชื่อฟังก์ชันอยู่ — เรียกผ่าน rpcName(key) เสมอ
   RPC: {
     kitchenStock: "rama9_kitchen_stock",       // ยอดคงเหลือ ณ สิ้นวันที่เลือก
+    kitchenAlerts: "rama9_kitchen_alerts",     // แจ้งเตือนของหมด / ใกล้หมด (ชุดเดียวกับข้อความ LINE)
     kitchenPeriods: "rama9_kitchen_periods",   // สถิติส่วนต่างต่อรอบนับ
     kitchenDelivery: "rama9_kitchen_delivery", // ของที่ทองหล่อส่งมา (เฉพาะจำนวน)
     receiveFixes: "rama9_receive_fixes",       // บรรทัดที่พระราม9 แก้จำนวนรับจริง (จำนวนที่ส่ง · ใครแก้)

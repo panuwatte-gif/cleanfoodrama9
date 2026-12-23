@@ -56,6 +56,16 @@ export const UTILITY_KINDS = [
 ];
 export const utilityKind = (id) => UTILITY_KINDS.find((k) => k.id === id) || { id, name: id, icon: "🧾" };
 
+// แจ้งเตือนของหมด / ใกล้หมด ในแท็บ "สต๊อกรวม" (ตัวตัดสินอยู่ในฐานข้อมูล: ฟังก์ชัน rama9_kitchen_alerts · ชุดเดียวกับข้อความ LINE)
+//   เปลี่ยนจำนวนวันที่ถือว่า "ใกล้หมด" = แก้ค่า alert ในตารางตั้งค่าของฐานข้อมูล (ไม่ต้องแก้แอป)
+//   kinds = ลำดับ + ข้อความของแต่ละแบบ (id ห้ามเปลี่ยน)
+export const STOCK_ALERTS = {
+  kinds: [
+    { id: "out", t: "หมด", tag: "red" },
+    { id: "low", t: "ใกล้หมด", tag: "amber" },
+  ],
+};
+
 // ไอคอนของหมวดสต๊อก (หมวดที่ไม่มีในนี้ใช้ 📦)
 export const GROUP_ICONS = {
   "เนื้อสัตว์": "🥩", "ซอส": "🥫", "ผัก": "🥬", "ไข่": "🥚", "ข้าว": "🍚",

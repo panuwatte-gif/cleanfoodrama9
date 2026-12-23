@@ -24,10 +24,10 @@ const TABLE = { item: "kitchenItem", log: "kitchenLog" };
 
 // คอลัมน์ครบชุดเสมอ (ส่งหลายแถวพร้อมกัน ทุกแถวต้องมีคอลัมน์เท่ากัน)
 const LOG_COLS = ["id", "kind", "log_date", "item_id", "title", "qty", "unit", "source", "amount", "meta", "note", "by_name", "void"];
-const ITEM_COLS = ["id", "name", "unit", "grp", "sort_order", "active", "r9_ids", "ledger_id", "prep_name", "src_per", "note", "updated_by"];
+const ITEM_COLS = ["id", "name", "unit", "grp", "sort_order", "active", "r9_ids", "ledger_id", "prep_name", "src_per", "note", "updated_by", "alert_off", "min_qty"];
 const shape = (cols, row, defaults) => Object.fromEntries(cols.map((c) => [c, row[c] === undefined ? (defaults[c] === undefined ? null : defaults[c]) : row[c]]));
 const logRow = (r) => shape(LOG_COLS, r, { void: false });
-const itemRow = (r) => shape(ITEM_COLS, r, { active: true, r9_ids: [], src_per: 1, sort_order: 1000 });
+const itemRow = (r) => shape(ITEM_COLS, r, { active: true, r9_ids: [], src_per: 1, sort_order: 1000, alert_off: false });
 
 export const newId = (prefix) => prefix + "_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
@@ -144,7 +144,9 @@ export async function saveItem(item, by) {
   if (!name || !unit || !grp) return { ok: false, error: "กรอกชื่อ หน่วย และหมวดให้ครบ" };
   const per = item.src_per == null || item.src_per === "" ? 1 : Number(item.src_per);
   if (!(per > 0)) return { ok: false, error: "ช่อง 1 หน่วย = กี่หน่วยของระบบ ต้องมากกว่า 0" };
-  const row = itemRow({ ...item, id: item.id || newId("ki"), name, unit, grp, src_per: per, updated_by: by || null,
+  const minQty = item.min_qty == null || item.min_qty === "" ? null : Number(item.min_qty);
+  if (minQty !== null && !(minQty >= 0)) return { ok: false, error: "ช่อง เตือนเมื่อเหลือไม่เกิน ต้องเป็นตัวเลข 0 ขึ้นไป (หรือเว้นว่าง)" };
+  const row = itemRow({ ...item, id: item.id || newId("ki"), name, unit, grp, src_per: per, updated_by: by || null, alert_off: item.alert_off === true, min_qty: minQty,
     r9_ids: Array.isArray(item.r9_ids) ? item.r9_ids : [], prep_name: item.prep_name || null, ledger_id: item.ledger_id || null });
   enqueue("item", [row]);
   const f = await flushOutbox();
@@ -177,6 +179,7 @@ export const voidLog = (row) => saveLogs([{ ...row, void: true }]);
 
 // ---------- อ่านจากฟังก์ชันคำนวณในฐานข้อมูล ----------
 export const fetchStock = (date) => cached("stock:" + date, () => api.rpcStrict("kitchenStock", { p_date: date }));
+export const fetchAlerts = (date) => cached("alerts:" + date, () => api.rpcStrict("kitchenAlerts", { p_date: date }));
 export const fetchPeriods = (date) => cached("periods:" + date, () => api.rpcStrict("kitchenPeriods", { p_date: date }));
 export const fetchDelivery = (from, to) => cached("delivery:" + from + ":" + to, () => api.rpcStrict("kitchenDelivery", { p_from: from, p_to: to }));
 export const fetchReceiveFixes = (from, to) => cached("recvfix:" + from + ":" + to, () => api.rpcStrict("receiveFixes", { p_from: from, p_to: to }));
