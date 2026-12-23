@@ -15,10 +15,13 @@ import { load, save } from "../utils/storage.js";
 const CACHE_KEY = "kops:prepView";
 // primeFrom/primeTo = ช่วงเร่งด่วน (ชั่วโมง เวลาไทย: ตั้งแต่ primeFrom ถึงก่อน primeTo) · cookPct = ทำสุกกี่ % ของวันปกติช่วงเร่งด่วน
 // cookMin = ต่ำกว่านี้ไม่ต้องทำสุกไว้ (ผัดตามออเดอร์)
-export const DEFAULT_RULE = { days: 7, bufferPct: 10, roundTo: 50, primeFrom: 10, primeTo: 13, cookPct: 100, cookMin: 100 };
-export const RULE_LIMITS = { days: [1, 14], bufferPct: [0, 100], primeFrom: [5, 20], primeTo: [6, 23], cookPct: [30, 200] };
-export const RULE_LABELS = { days: "ดูย้อนหลังกี่วัน", bufferPct: "เผื่อกี่ %", primeFrom: "ช่วงเร่งด่วนเริ่มกี่โมง", primeTo: "ช่วงเร่งด่วนจบกี่โมง", cookPct: "ทำสุกกี่ % ของวันปกติ" };   // ขอบเขตที่กรอกได้
-export const USE_LOOKBACK_DAYS = 14;                                   // ดึงยอดขายย้อนหลังกี่วัน (ต้อง ≥ days สูงสุด)
+// thawCover = ของละลายแต่ละรอบเติมให้พอ "day" ทั้งวัน | "half" ครึ่งวันถัดไป · thawBufferG = เผื่อกี่กรัมต่อรายการ · splitHour = รอบกลางวันกี่โมง (แบ่งเช้า/บ่าย) — ดู services/thawService.js
+export const DEFAULT_RULE = { days: 7, bufferPct: 10, roundTo: 50, primeFrom: 10, primeTo: 13, cookPct: 100, cookMin: 100, thawBufferG: 200, splitHour: 13, thawCover: "day" };
+export const RULE_LIMITS = { days: [1, 14], thawBufferG: [0, 1000], splitHour: [11, 16], primeFrom: [5, 20], primeTo: [6, 23], cookPct: [30, 200] };
+export const RULE_LABELS = { days: "ดูย้อนหลังกี่วัน", thawBufferG: "เผื่อกี่กรัมต่อรายการ", splitHour: "รอบกลางวันกี่โมง", primeFrom: "ช่วงเร่งด่วนเริ่มกี่โมง", primeTo: "ช่วงเร่งด่วนจบกี่โมง", cookPct: "ทำสุกกี่ % ของวันปกติ" };
+export const USE_LOOKBACK_DAYS = 14;
+export const THAW_LOOKBACK_DAYS = 28;                                  // ของละลายรอบครึ่งวัน: ต้องพอสำหรับเฉลี่ย days วันเปิดร้าน + ไล่ของที่เหลือย้อนหลัง 7 วัน
+                                   // ดึงยอดขายย้อนหลังกี่วัน (ต้อง ≥ days สูงสุด)
 
 const clamp = (n, [lo, hi], dflt) => { const v = Number(n); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dflt; };
 const cleanSide = (o) => {
@@ -39,7 +42,8 @@ export function normalizeView(v) {
   let primeTo = Math.round(clamp(r.primeTo, RULE_LIMITS.primeTo, DEFAULT_RULE.primeTo));
   if (primeTo <= primeFrom) primeTo = primeFrom + 1;
   return {
-    rule: { days: Math.round(clamp(r.days, RULE_LIMITS.days, DEFAULT_RULE.days)), bufferPct: clamp(r.bufferPct, RULE_LIMITS.bufferPct, DEFAULT_RULE.bufferPct), roundTo: Number(r.roundTo) > 0 ? Number(r.roundTo) : DEFAULT_RULE.roundTo,
+    rule: { days: Math.round(clamp(r.days, RULE_LIMITS.days, DEFAULT_RULE.days)), bufferPct: clamp(r.bufferPct, [0, 100], DEFAULT_RULE.bufferPct),
+      thawCover: r.thawCover === "half" ? "half" : "day", thawBufferG: Math.round(clamp(r.thawBufferG, RULE_LIMITS.thawBufferG, DEFAULT_RULE.thawBufferG)), splitHour: Math.round(clamp(r.splitHour, RULE_LIMITS.splitHour, DEFAULT_RULE.splitHour)), roundTo: Number(r.roundTo) > 0 ? Number(r.roundTo) : DEFAULT_RULE.roundTo,
       primeFrom, primeTo, cookPct: clamp(r.cookPct, RULE_LIMITS.cookPct, DEFAULT_RULE.cookPct), cookMin: Number(r.cookMin) >= 0 && r.cookMin != null ? Number(r.cookMin) : DEFAULT_RULE.cookMin },
     thaw: cleanSide(v && v.thaw), cook: cleanSide(v && v.cook),
   };

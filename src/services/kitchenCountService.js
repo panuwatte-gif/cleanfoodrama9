@@ -120,3 +120,51 @@ export function applyCookedLeft(cook, left) {
     return { name: x.name, plan: x.g, left: l, g: l == null ? x.g : Math.max(0, x.g - l) };
   });
 }
+
+// ---- ของละลายที่เหลือ (รอบครึ่งวัน) ----
+//   slot = "mid" (นับตอนรอบกลางวัน ก่อนเติม) | "close" (นับตอนปิดร้าน ก่อนเติม) · date = วันทำการที่นับ
+//   ไม่บังคับ: ไม่นับ = ระบบคิดของที่เหลือจากยอดขายเอง · นับ = ใช้ยอดที่นับแทนทันที
+const THAW_KIND = { mid: "thaw_mid", close: "thaw_close" };
+const THAW = "kcount:thaw";         // { "YYYY-MM-DD": { mid?: {name: g}, close?: {name: g} } } สำเนาในเครื่อง
+export function cachedThawCounts() { return load(THAW, {}); }
+export async function saveThawLeft(grams, by, date, slot) {
+  const kind = THAW_KIND[slot];
+  if (!kind || !date) return { saved: 0, sent: false };
+  const batch = newBatch();
+  const rows = Object.entries(grams).map(([name, g]) => ({
+    id: batch + "|" + name, kind, for_date: date,
+    item_id: name, item_name: name, qty: Number(g) || 0, unit: "กรัม",
+    ledger_id: null, ledger_qty: null, counted_by: by || null,
+  }));
+  if (!rows.length) return { saved: 0, sent: false };
+  const local = load(THAW, {}), keep = {};
+  for (const d of Object.keys(local).sort().slice(-9)) keep[d] = local[d];
+  keep[date] = { ...(keep[date] || {}), [slot]: Object.fromEntries(rows.map((r) => [r.item_name, r.qty])) };
+  save(THAW, keep);
+  enqueue(rows);
+  const f = await flushOutbox();
+  return { saved: rows.length, sent: f.left === 0 };
+}
+// แถวจากฐานข้อมูล → { date: { mid?, close? } } โดยเอาชุดที่กรอกล่าสุดของแต่ละรายการ
+export function thawCountsFromRows(rows) {
+  const out = {}, at = {};
+  for (const r of rows || []) {
+    const slot = r && (r.kind === THAW_KIND.mid ? "mid" : r.kind === THAW_KIND.close ? "close" : null);
+    if (!slot || typeof r.item_name !== "string" || !r.for_date) continue;
+    const q = Number(r.qty), t = String(r.created_at || ""), k = r.for_date + "|" + slot + "|" + r.item_name;
+    if (!Number.isFinite(q) || q < 0 || (k in at && t < at[k])) continue;
+    at[k] = t; ((out[r.for_date] || (out[r.for_date] = {}))[slot] || (out[r.for_date][slot] = {}))[r.item_name] = q;
+  }
+  return out;
+}
+// ยอดนับของละลายตั้งแต่วัน from · ดึงไม่ได้ = ใช้สำเนาในเครื่อง
+export async function fetchThawCounts(from) {
+  const local = cachedThawCounts();
+  try {
+    const rows = [...await api.selectStrict(TABLE, { where: { kind: THAW_KIND.mid } }), ...await api.selectStrict(TABLE, { where: { kind: THAW_KIND.close } })];
+    const got = thawCountsFromRows(rows.filter((r) => String(r.for_date) >= from));
+    if (pendingCount()) for (const [d, v] of Object.entries(local)) got[d] = { ...(got[d] || {}), ...v };   // ชุดค้างส่งในเครื่องใหม่กว่า
+    save(THAW, Object.fromEntries(Object.keys(got).sort().slice(-9).map((d) => [d, got[d]])));
+    return got;
+  } catch { return local; }
+}
