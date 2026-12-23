@@ -18,7 +18,7 @@ import { applyCookedLeft, cachedCookedLeft, fetchCookedLeft, saveCookedLeft, coo
 import { fetchPrepUse, fetchPrepPeak } from "../../services/kitchenService.js";
 import { cachedPrepView, fetchPrepView, savePrepView, normalizeView, thawByRule, cookByRule, applyView, peakUse, USE_LOOKBACK_DAYS, THAW_LOOKBACK_DAYS, RULE_LIMITS, RULE_LABELS } from "../../services/prepViewService.js";
 import { toggle } from "../../components/components.js";
-import { splitHalves, thawState, thawRows } from "../../services/thawService.js";
+import { splitHalves, thawState, thawRows, minOf } from "../../services/thawService.js";
 import { THAW_HOURS } from "../../config/kitchenOps.js";
 import { dayLabel, who, foot, card, field, textInput, primaryButton, softButton } from "./ui.js";
 
@@ -227,13 +227,20 @@ function settingsForm(root, ctx, p, thawR, cookR) {
   const hint = "สวิตช์ปิด = ซ่อนจากพนักงาน · ช่องตัวเลขเว้นว่าง = ใช้ตัวเลขของระบบ · ใส่ตัวเลข = ใช้ตัวเลขนั้นทุกวันจนกว่าจะลบออก";
   return h("div", { class: "stack" },
     softButton("กลับ (ไม่บันทึก)", close, { icon: "arrowl" }),
-    card({ icon: "❄️", title: "กติกาของละลาย (เติมวันละ 2 รอบ)", hint: "เติม 2 รอบ: ปิดร้าน และรอบกลางวัน · ของละลายที่ต้องมี = ยอดขายเฉลี่ย + เผื่อ" },
-      h("div", { class: "prep-set-row" }, h("span", { class: "prep-set-name" }, "แต่ละรอบเติมให้พอขายทั้งวัน (ปิด = พอแค่ครึ่งวันถัดไป)"),
-        toggle(d.rule.thawCover !== "half", (on) => { d.rule.thawCover = on ? "day" : "half"; })),
-      foot("ทั้งวัน: ของในตู้มากกว่า แต่ของมีเวลาละลายเต็มที่และของขาดน้อยกว่า · ครึ่งวัน: ของในตู้น้อยสุด แต่ของที่เอาออกรอบกลางวันต้องใช้บ่ายนั้นเลย และควรเผื่อ 300 ขึ้นไป"),
+    card({ icon: "❄️", title: "กติกาของละลาย", hint: "ของละลายที่ต้องมีในตู้ = ยอดขายเฉลี่ย + เผื่อ · เลือกวิธีเติมด้านล่าง" },
+      (() => {
+        const sel = h("select", { class: "prep-select", "aria-label": "วิธีเติมของละลาย" },
+          [["min", "ปิดร้านเติมครบ · ระหว่างวันเหลือไม่ถึงครึ่งค่อยเติม (แนะนำ)"], ["day", "เติม 2 รอบตายตัว (ปิดร้าน + รอบกลางวัน) ให้ครบทั้งวัน"], ["half", "เติม 2 รอบตายตัว ให้พอแค่ครึ่งวันถัดไป"]]
+            .map(([v, t]) => h("option", { value: v, selected: d.rule.thawCover === v ? "selected" : null }, t)));
+        sel.value = d.rule.thawCover;
+        sel.addEventListener("change", () => { d.rule.thawCover = sel.value; });
+        return sel;
+      })(),
+      foot("ทุกแบบ: ตัวเลข = ยอดขายเฉลี่ย + เผื่อ ปรับตามยอดล่าสุดเอง · แบบครึ่งวันของในตู้น้อยสุด แต่ควรเผื่อ 300 ขึ้นไป"),
+      numField("ปัดขึ้นทีละกี่กรัม", "thawRoundTo", RULE_LIMITS.thawRoundTo, "100 = ปัดเป็นหลักร้อย · 500 หรือ 1000 = จัดของเป็นครึ่งกิโล/กิโล (ของในตู้จะมากขึ้น)"),
       numField("ดูย้อนหลังกี่วัน", "days", RULE_LIMITS.days, "เฉลี่ยจากวันเปิดร้านกี่วันล่าสุด"),
       numField("เผื่อกี่กรัมต่อรายการ", "thawBufferG", RULE_LIMITS.thawBufferG, "200 = เผื่อราว 2 จานต่ออย่าง · ของไม่พอบ่อยให้เพิ่ม · ของเหลือค้างเยอะให้ลด"),
-      numField("รอบกลางวันกี่โมง", "splitHour", RULE_LIMITS.splitHour, "เช่น 13 = หลังช่วงเร่งด่วน")),
+      numField("รอบกลางวันกี่โมง", "splitHour", RULE_LIMITS.splitHour, "ใช้กับแบบเติม 2 รอบตายตัว · เช่น 13 = หลังช่วงเร่งด่วน")),
     card({ icon: "🍳", title: "กติกาทำสุกล่วงหน้า", hint: "ทำสุกไว้ = ปริมาณที่ขายในช่วงเร่งด่วนของวันปกติ (ค่ากลางของช่วงที่ดูย้อนหลัง) · นอกช่วงเร่งด่วนผัดทีละจาน" },
       numField("ช่วงเร่งด่วนเริ่มกี่โมง", "primeFrom", RULE_LIMITS.primeFrom, "เช่น 10 = 10:00"),
       numField("ช่วงเร่งด่วนจบกี่โมง", "primeTo", RULE_LIMITS.primeTo, "เช่น 13 = ถึง 13:00"),
@@ -327,7 +334,39 @@ function paint(root, ctx) {
     }));
   }
 
-  if (half) {
+  if (half && half.style === "min") {
+    // แบบระดับต่ำสุด: ปิดร้านเติมให้ครบ · ระหว่างวันตัวไหนเหลือไม่ถึงครึ่ง เติมกลับให้ครบ
+    const closing = half.round === "close" || half.round === "closeLate";
+    const r = thawRows(half.amTarget, half.est, view.thaw, sheetOrder, rule);
+    const basis = "ตัวเลข = ยอดขายเฉลี่ยทั้งวัน " + rule.days + " วันเปิดร้านล่าสุด + เผื่อ " + grams(rule.thawBufferG) + " กรัมต่ออย่าง ปัดขึ้นทีละ " + grams(rule.thawRoundTo);
+    const src = half.counted ? "ของที่เหลือ = ยอดที่นับล่าสุด" : "ของที่เหลือ = ระบบคิดจากยอดขาย ของจริงไม่ตรงให้ยึดของจริง";
+    const lastOpen = pst.half.days.filter((d) => d < today).pop();
+    const cDate = half.round === "closeLate" ? lastOpen : today, slot = closing ? "close" : "mid";
+    const cLabel = closing ? (half.round === "close" ? "ตอนปิดร้านวันนี้" : "ตอนปิดร้าน" + dayLabel(cDate)) : "ระหว่างวันนี้";
+    const countBtn = r.shown.length && cDate ? h("button", { type: "button", class: "btn btn-soft btn-block prep-leftbtn", onClick: () => { pst.thawVals = {}; pst.thawOpen = { date: cDate, slot, names: r.shown.map((x) => x.name), label: cLabel }; paint(root, ctx); } },
+      pi("scale", 15), half.counted ? "แก้ของละลายที่นับไว้" : "นับของละลายที่เหลือ (ไม่บังคับ)") : null;
+    if (closing) {
+      kids.push(listCard({
+        tone: "blue", icon: "❄️", planWord: "ต้องมีในตู้", skipText: "ไม่ต้องเอาออก",
+        title: "2. ตอนนี้ (ปิดร้าน) · เติมของละลายให้ครบ",
+        sub: "ตัวเลขใหญ่ = เอาออกจากช่องแข็งเพิ่ม รวม " + grams(r.shown.reduce((a, x) => a + x.g, 0)) + " กรัม · เอาออกแล้วของในตู้ต้องเท่ากับ \"ต้องมีในตู้\" · ใช้ถุงเก่าก่อน · " + src + " · " + basis,
+        items: r.shown.map((x) => ({ name: x.name, plan: x.target, left: x.left, g: x.g, fixed: x.fixed, auto: x.auto })),
+        emptyText: r.hidden.length ? "เจ้าของซ่อนรายการไว้ทั้งหมด" : "ยังไม่มียอดขายให้คิด", extra: countBtn,
+      }));
+    } else {
+      const low = r.shown.filter((x) => x.low);
+      if (low.length) kids.push(note("ระบบคิดว่าตอนนี้เหลือไม่ถึงครึ่งแล้ว: " + low.map((x) => x.name).join(", ") + " · ไปดูของจริง ถ้าใช่ให้เอาออกมาแช่น้ำเติมให้ครบ"));
+      kids.push(listCard({
+        tone: "blue", icon: "❄️",
+        title: "2. ระหว่างวัน · ตัวไหนเหลือไม่ถึงครึ่ง เอาออกมาเติมให้ครบ",
+        sub: "ตัวเลขใหญ่ = ของละลายที่ต้องมีในตู้เมื่อเติมครบ รวม " + grams(r.shown.reduce((a, x) => a + x.target, 0)) + " กรัม · ตัวไหนเหลือไม่ถึงครึ่ง เอาออกจากช่องแข็งมาแช่น้ำ เติมกลับให้ครบตัวเลข · ปิดร้านเติมทุกอย่างให้ครบอีกครั้ง · " + src + " · " + basis,
+        items: [...low, ...r.shown.filter((x) => !x.low)].map((x) => ({ name: x.name, g: x.target, fixed: x.fixed, auto: x.auto,
+          cmp: (x.low ? "⚠️ น่าจะเหลือราว " + grams(x.left) + " · เอาออกเพิ่มราว " + grams(x.g) + " กรัม" : "เหลือไม่ถึง " + grams(x.min) + " ให้เติม" + (x.left != null ? " · ตอนนี้น่าจะเหลือราว " + grams(x.left) : "")) })),
+        emptyText: r.hidden.length ? "เจ้าของซ่อนรายการไว้ทั้งหมด" : "ยังไม่มียอดขายให้คิด", extra: countBtn,
+      }));
+    }
+    if (r.hidden.length) kids.push(foot("ไม่ต้องละลายไว้ก่อน (เจ้าของซ่อนไว้): " + r.hidden.join(", ")));
+  } else if (half) {
     // รอบที่ต้องทำตอนนี้ขึ้นก่อน พร้อมตัวเลข "เอาออกเพิ่ม" · อีกรอบแสดงแค่เป้า (ต้องมีในตู้)
     const cur = half.round === "midday" ? "pm" : half.round === "wait" ? null : "am";
     const buf = "ตัวเลข = ยอดขายเฉลี่ย" + (half.byDay ? "ทั้งวัน " : " ") + rule.days + " วันเปิดร้านล่าสุด" + (half.byDay ? "" : "ของช่วงนั้น") + " + เผื่อ " + grams(rule.thawBufferG) + " กรัมต่ออย่าง";

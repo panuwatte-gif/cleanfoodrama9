@@ -82,7 +82,7 @@ export const COUNT_YESTERDAY_BEFORE_HOUR = 15;
 export const COOKED_LEFT_CUTOFF_HOUR = 15;
 // ของละลายรอบครึ่งวัน: ตั้งแต่ closeFrom โมง = รอบปิดร้าน (เตรียมเช้าพรุ่งนี้) · ก่อน closeUntil โมง = ยังเป็นรอบปิดร้านของเมื่อคืน (ทำตอนเช้าก่อนเปิด)
 //   ระหว่างนั้น: ก่อนรอบกลางวัน = ยังไม่ต้องเอาของออก · ตั้งแต่รอบกลางวัน (เจ้าของตั้งในแอป) = เตรียมช่วงบ่าย
-export const THAW_HOURS = { closeFrom: 17, closeUntil: 9 };
+export const THAW_HOURS = { closeFrom: 19, closeUntil: 9 };   // 19 = หลังออเดอร์สุดท้ายของวัน (ยอดขายหลัง 19:00 แทบไม่มี)
 
 // ดูย้อนหลังกี่วัน (ประวัติการนับ · ของเข้า · รับของ)
 export const HISTORY_DAYS = 60;

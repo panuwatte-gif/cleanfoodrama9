@@ -1,8 +1,9 @@
 // ============================================================
 // services/thawService.js — ของละลาย "รอบครึ่งวัน" (ฟังก์ชันล้วน ไม่แตะฐานข้อมูล ไม่แตะหน้าจอ)
 //
-// เติมของละลายวันละ 2 รอบ (ปิดร้าน + รอบกลางวัน) · เป้ามี 2 แบบ เจ้าของเลือกในแอป (rule.thawCover):
-//   "day"  (ค่าตั้งต้น) ทุกรอบเติมให้ครบ = ยอดขายเฉลี่ยทั้งวัน + เผื่อ · ของที่เอาออกมีเวลาละลายเต็มที่ ตัวเลขเดียวจำง่าย
+// ของละลายมี 3 แบบ เจ้าของเลือกในแอป (rule.thawCover) · ทุกแบบปัดขึ้นทีละ rule.thawRoundTo กรัม:
+//   "min"  (ค่าตั้งต้น) ปิดร้านเติมให้ครบ = ยอดขายเฉลี่ยทั้งวัน + เผื่อ · ระหว่างวันตัวไหนเหลือไม่ถึงครึ่ง เติมกลับให้ครบ (ไม่มีรอบตายตัว)
+//   "day"  เติม 2 รอบตายตัว (ปิดร้าน + รอบกลางวัน) ทุกรอบเติมให้ครบ = ยอดขายเฉลี่ยทั้งวัน + เผื่อ
 //   "half" ทุกรอบเติมให้พอแค่ครึ่งวันถัดไป + เผื่อ (ด้านล่าง) · ของในตู้น้อยกว่า แต่ของที่เอาออกรอบกลางวันต้องใช้บ่ายนั้นเลย
 // แบบ "half": ตู้เย็นช่องธรรมดาไม่ต้องมีของละลายสำหรับทั้งวัน · มีแค่พอ "ครึ่งวันถัดไป" + เผื่อ
 //   รอบปิดร้าน   → เติมให้ครบ เป้าช่วงเช้า  = ยอดขายเฉลี่ยก่อน splitHour  + เผื่อ thawBufferG กรัมต่อรายการ
@@ -43,11 +44,15 @@ export function halfTargets(half, days, day, rule, inclusive) {
     let sum = 0, top = 0;
     for (const d of hist) { const g = Number((half[d] || {})[n]) || 0; sum += g; if (g > top) top = g; }
     if (top <= 0) continue;                                   // ครึ่งวันนี้ไม่เคยขายเลย → ไม่ต้องละลายไว้
-    out[n] = ceilTo(sum / hist.length + rule.thawBufferG, rule.roundTo);
+    out[n] = ceilTo(sum / hist.length + rule.thawBufferG, stepOf(rule));
   }
   return out;
 }
 
+const stepOf = (rule) => rule.thawRoundTo || rule.roundTo;
+// ระดับต่ำสุด (แบบ "min"): เหลือไม่ถึงเท่านี้ให้เติมกลับให้ครบ = ครึ่งของตัวเลขเต็ม ปัดขึ้น
+export const minOf = (target, rule) => ceilTo(target / 2, stepOf(rule));
+const topUpLow = (inv, target, rule) => { for (const [n, g] of Object.entries(target)) if (!(inv[n] >= minOf(g, rule))) inv[n] = g; };
 const topUp = (inv, target) => { for (const [n, g] of Object.entries(target)) if (!(inv[n] >= g)) inv[n] = g; };
 const sell = (inv, sold) => { for (const [n, g] of Object.entries(sold || {})) if (n in inv) inv[n] = Math.max(0, inv[n] - (Number(g) || 0)); };
 const setCount = (inv, c) => { if (!c) return false; for (const [n, g] of Object.entries(c)) inv[n] = Math.max(0, Number(g) || 0); return true; };
@@ -69,7 +74,9 @@ export function roundNow(hour, rule, hours) {
 export function thawState({ am, pm, days, today, hour, rule, hours, counts, addDays }) {
   const round = roundNow(hour, rule, hours);
   const amDate = round === "closeLate" ? today : addDays(today, 1);     // รอบปิดร้านที่จะถึง (หรือที่ทำอยู่) เตรียมเช้าวันไหน
-  const byDay = rule.thawCover !== "half";
+  const style = rule.thawCover === "half" ? "half" : rule.thawCover === "day" ? "day" : "min";
+  const byDay = style !== "half";
+  const midFill = style === "min" ? (inv, t) => topUpLow(inv, t, rule) : topUp;   // ระหว่างวัน: แบบ min เติมเฉพาะตัวที่ต่ำกว่าครึ่ง
   let amT = (day) => halfTargets(am, days, day, rule, false);          // เช้าวัน day: ดูวันก่อนหน้า
   let pmT = (day) => halfTargets(pm, days, day, rule, false);
   // เป้าเช้าพรุ่งนี้: ตั้งแต่รอบกลางวัน ช่วงเช้าของวันนี้จบแล้ว นับรวมได้
@@ -91,26 +98,33 @@ export function thawState({ am, pm, days, today, hour, rule, hours, counts, addD
   topUp(inv, amT(past[0]));                                             // จุดเริ่ม: ถือว่าเติมครบเป้าเช้าวันแรก
   for (const d of past) {
     topUp(inv, amT(d)); sell(inv, am[d]);
-    setCount(inv, c[d] && c[d].mid); topUp(inv, pmT(d)); sell(inv, pm[d]);
+    setCount(inv, c[d] && c[d].mid); midFill(inv, pmT(d)); sell(inv, pm[d]);
     setCount(inv, c[d] && c[d].close);
   }
   // inv = ของที่เหลือหลังปิดร้านวันเปิดล่าสุด
   const lastClose = past[past.length - 1];
   let est = null;
   if (round === "closeLate") { est = inv; counted = Boolean(c[lastClose] && c[lastClose].close); }
+  else if (style === "min") {
+    // ระหว่างวัน: ของที่เหลือ = เติมครบเมื่อคืน − ที่ขายวันนี้ทั้งหมดถึงตอนนี้ · นับแล้วใช้ยอดที่นับ
+    topUp(inv, amT(today)); sell(inv, am[today]);
+    if (round === "close") { midFill(inv, pmTarget); sell(inv, pm[today]); counted = setCount(inv, c[today] && c[today].close); }
+    else { sell(inv, pm[today]); counted = setCount(inv, c[today] && c[today].mid); }
+    est = inv;
+  }
   else if (round !== "wait") {
     topUp(inv, amT(today)); sell(inv, am[today]);
     counted = setCount(inv, c[today] && c[today].mid);
     if (round === "close") { topUp(inv, pmTarget); sell(inv, pm[today]); counted = setCount(inv, c[today] && c[today].close); }
     est = inv;
   }
-  return { round, amDate, amTarget, pmTarget, est, counted, hasData, byDay };
+  return { round, amDate, amTarget, pmTarget, est, counted, hasData, byDay, style };
 }
 
 // รายการสำหรับหน้าจอ: target = ต้องมีในตู้ · left = ที่ระบบคิดว่าเหลือ (null = ยังไม่ถึงรอบ) · g = เอาออกเพิ่ม
 //   side = การตั้งค่าของเจ้าของ { ชื่อ: { hide?, g? } } (g = กำหนดเป้าเอง ใช้ทั้ง 2 รอบ) · order = ลำดับชื่อที่อยากให้ขึ้นก่อน
-//   คืน { shown:[{name,target,left,g,fixed,auto}], hidden:[ชื่อ] }
-export function thawRows(target, est, side, order) {
+//   คืน { shown:[{name,target,left,g,fixed,auto,min,low}], hidden:[ชื่อ] } · low = ที่เหลือต่ำกว่าระดับต่ำสุดแล้ว
+export function thawRows(target, est, side, order, rule) {
   const names = [...new Set([...(order || []), ...Object.keys(target).sort((a, b) => target[b] - target[a])])].filter((n) => target[n] > 0);
   const shown = [], hidden = [];
   for (const name of names) {
@@ -118,7 +132,8 @@ export function thawRows(target, est, side, order) {
     if (s.hide) { hidden.push(name); continue; }
     const fixed = s.g > 0, t = fixed ? s.g : target[name];
     const left = est ? Math.round(Math.max(0, Number(est[name]) || 0)) : null;
-    shown.push({ name, target: t, left, g: left == null ? t : Math.max(0, t - left), fixed, auto: target[name] });
+    const min = rule ? minOf(t, rule) : null;                 // ส่ง rule มา = อยากได้ระดับต่ำสุดด้วย (แบบ "min")
+    shown.push({ name, target: t, left, g: left == null ? t : Math.max(0, t - left), fixed, auto: target[name], min, low: min != null && left != null && left < min });
   }
   return { shown, hidden };
 }
