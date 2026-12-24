@@ -15,11 +15,11 @@ import { pi } from "../../components/icons.js";
 import { note, emptyState } from "../../components/components.js";
 import { bangkokToday, addDays, cachedPlan, fetchPlan, pickForToday } from "../../services/prepPlanService.js";
 import { applyCookedLeft, cachedCookedLeft, fetchCookedLeft, saveCookedLeft, cookedForDate, parseQty, cachedThawCounts, fetchThawCounts, saveThawLeft } from "../../services/kitchenCountService.js";
-import { fetchPrepUse, fetchPrepPeak } from "../../services/kitchenService.js";
-import { cachedPrepView, fetchPrepView, savePrepView, normalizeView, thawByRule, cookByRule, applyView, peakUse, USE_LOOKBACK_DAYS, THAW_LOOKBACK_DAYS, RULE_LIMITS, RULE_LABELS } from "../../services/prepViewService.js";
+import { fetchPrepUse, fetchPrepPeak, fetchCookPlan } from "../../services/kitchenService.js";
+import { cachedPrepView, fetchPrepView, savePrepView, normalizeView, thawByRule, cookByRule, cookByPlan, applyView, peakUse, USE_LOOKBACK_DAYS, THAW_LOOKBACK_DAYS, RULE_LIMITS, RULE_LABELS } from "../../services/prepViewService.js";
 import { toggle } from "../../components/components.js";
 import { splitHalves, thawState, thawRows, minOf } from "../../services/thawService.js";
-import { THAW_HOURS } from "../../config/kitchenOps.js";
+import { THAW_HOURS, COOK_PLAN_MIN_G } from "../../config/kitchenOps.js";
 import { dayLabel, who, foot, card, field, textInput, primaryButton, softButton } from "./ui.js";
 
 const grams = (g) => Math.round(Number(g) || 0).toLocaleString("en-US");
@@ -32,7 +32,7 @@ const RICE_PER_DISH_G = 150;   // ข้าวสุกต่อ 1 จานม�
 // left = ของสุกที่เหลือของเช้าวันนี้ (null = ไม่มีใครกรอก → ใช้ตัวเลขเต็ม) · use = { "YYYY-MM-DD": { ชื่อ: กรัม } }
 const pst = { map: {}, fresh: false, loading: false, seq: 0, left: null, leftOpen: false, leftVals: {}, leftSaving: false, use: {}, peak: {}, peakOrders: {}, peakKey: "",
   view: cachedPrepView(), setOpen: false, draft: null, setSaving: false,
-  half: null, halfKey: "", thawCounts: cachedThawCounts(), thawOpen: null, thawVals: {}, thawSaving: false };
+  half: null, halfKey: "", thawCounts: cachedThawCounts(), thawOpen: null, thawVals: {}, thawSaving: false, plan: null };
 
 export function prepBody(ctx) {
   pst.map = cachedPlan().map || {};      // วาดทันทีจากชุดที่เก็บไว้ แล้วค่อยดึงของใหม่
@@ -58,6 +58,8 @@ function refresh(root, ctx) {
     }).catch(() => {});
   };
   loadPeak(pst.view.rule);
+  // ทำสุกแบบครึ่งวัน: โหลดไม่ได้ = ใช้กติกาเดิม (ช่วงเร่งด่วน) ต่อไป
+  fetchCookPlan(today).then((r) => { if (my === pst.seq) { pst.plan = r.data || null; repaint(); } }).catch(() => {});
   // ของละลายรอบครึ่งวัน: ยอดขายทั้งวัน + ก่อนรอบกลางวัน (รวมวันนี้ที่ขายไปแล้ว) → แบ่งเช้า/บ่าย
   const loadHalf = (rule) => {
     const key = String(rule.splitHour), from = addDays(today, -THAW_LOOKBACK_DAYS);
@@ -267,15 +269,19 @@ function paint(root, ctx) {
   const view = pst.view, rule = view.rule;
   const win = rule.primeFrom + ":00–" + rule.primeTo + ":00";
   // ทำสุก: กติกา "วันปกติของช่วงเร่งด่วน" (ไม่มียอดให้คิด → ตัวเลขสำรองของชีต) → ทับด้วยที่เจ้าของตั้ง → หักของสุกที่เหลือ
-  const cookR = cookByRule(pst.peak, today, rule, p.cookDay ? p.cookDay.cook : [], addDays);
+  const hour = bangkokHour();
+  const planR = cookByPlan(pst.plan, hour, rule, COOK_PLAN_MIN_G);
+  const cookR = planR || cookByRule(pst.peak, today, rule, p.cookDay ? p.cookDay.cook : [], addDays);
+  const pm = Boolean(planR) && planR.half === "pm";
   const cookV = applyView(cookR.items, view.cook);
   const formItems = cookV.shown;
-  const hasLeft = Boolean(pst.left) && cookV.shown.length > 0;
+  const hasLeft = Boolean(pst.left) && cookV.shown.length > 0 && !pm;   // ของสุกที่เหลือกรอกไว้สำหรับรอบเช้า
   const cookMeta = new Map(cookV.shown.map((x) => [x.name, x]));
   const cookItems = applyCookedLeft(cookV.shown, hasLeft ? pst.left : null).map((x) => {
     const m = cookMeta.get(x.name) || {};
     return { ...x, fixed: Boolean(m.fixed), auto: m.auto,
-      cmp: cookR.fromRule ? "ช่วง " + win + " วันปกติใช้ " + grams(m.typ) + " · วันที่มากสุด " + grams(m.max) + " · ประมาณ " + Math.round(x.g / 100) + " จาน" : compareText(last, "cook", x.name) };
+      cmp: planR ? "วันปกติขาย " + grams(m.typ) + " ทำเพิ่มทีละรอบตามออเดอร์" + (m.next ? " · รอบบ่าย " + (m.next.sure >= COOK_PLAN_MIN_G ? "ทำ " + grams(m.next.sure) : "ผัดตามออเดอร์") : "")
+        : cookR.fromRule ? "ช่วง " + win + " วันปกติใช้ " + grams(m.typ) + " · วันที่มากสุด " + grams(m.max) + " · ประมาณ " + Math.round(x.g / 100) + " จาน" : compareText(last, "cook", x.name) };
   });
   // ของละลาย: กติกา "วันที่ขายสูงสุด + เผื่อ" → ทับด้วยที่เจ้าของตั้ง
   const thawR = thawByRule(pst.use, today, rule, p.thawDay ? p.thawDay.thaw : [], addDays);
@@ -285,7 +291,6 @@ function paint(root, ctx) {
     : compareText(last, "thaw", x.name) }));
 
   // ของละลายรอบครึ่งวัน (services/thawService.js) · ยังโหลดยอดครึ่งวันไม่ได้ → ใช้กล่องเดิมด้านบนเป็นตัวสำรอง
-  const hour = bangkokHour();
   const ts = pst.half ? thawState({ ...pst.half, today, hour, rule, hours: THAW_HOURS, counts: pst.thawCounts, addDays }) : null;
   const half = ts && ts.hasData && (Object.keys(ts.amTarget).length || Object.keys(ts.pmTarget).length) ? ts : null;
   const sheetOrder = (p.thawDay ? p.thawDay.thaw : []).map((x) => x.name);
@@ -306,21 +311,22 @@ function paint(root, ctx) {
     h("div", { class: "prep-steps" },
       h("div", null, h("b", null, "ก่อน " + rule.primeFrom + ":00"), " ทำเนื้อให้สุกตามตัวเลขข้อ 1"),
       h("div", null, h("b", null, win), " ใช้เนื้อสุกผัดกับซอสตามออเดอร์ · หมดแล้วผัดสดจากของละลาย"),
-      h("div", null, h("b", null, "หลัง " + rule.primeTo + ":00"), " ไม่ต้องทำสุกเพิ่ม ผัดทีละจาน · ของสุกที่เหลือใช้ให้หมดก่อน"),
+      h("div", null, h("b", null, "หลัง " + (planR ? rule.splitHour : rule.primeTo) + ":00"), planR ? " ใช้ของสุกที่เหลือให้หมดก่อน · ทำสุกเพิ่มเฉพาะตัวที่ขึ้นในข้อ 1 รอบบ่าย นอกนั้นผัดทีละจาน" : " ไม่ต้องทำสุกเพิ่ม ผัดทีละจาน · ของสุกที่เหลือใช้ให้หมดก่อน"),
       h("div", null, h("b", null, "ปิดร้าน"), " เอาของออกมาละลายตามข้อ 2 และชั่งของสุกที่เหลือ"))));
 
   kids.push(listCard({
     tone: "amber", icon: "🍳",
-    title: hasLeft ? "1. ทำให้สุกก่อน " + rule.primeFrom + ":00 · ทำเพิ่มเท่านี้" : "1. ทำให้สุกก่อน " + rule.primeFrom + ":00",
-    sub: "เนื้อเปล่า ยังไม่ใส่ซอส · " + (cookR.fromRule ? "ตัวเลข = ที่ขายช่วง " + win + " ของวันปกติ พอผ่านช่วงเร่งด่วน ไม่ได้ทำเผื่อทั้งวัน" : "ยังโหลดยอดช่วงเร่งด่วนไม่ได้ ใช้ตัวเลขสำรองไปก่อน")
-      + (hasLeft ? " · หักของสุกที่เหลือให้แล้ว" : " · ยังไม่ได้กรอกของสุกที่เหลือ ถ้ามีของเหลือให้หักออกเอง"),
+    title: planR ? (pm ? "1. ทำให้สุกรอบบ่าย (หลัง " + rule.splitHour + ":00)" : "1. ทำให้สุกก่อน " + rule.primeFrom + ":00 · ใช้ถึง " + rule.splitHour + ":00") + (hasLeft ? " · ทำเพิ่มเท่านี้" : "")
+      : hasLeft ? "1. ทำให้สุกก่อน " + rule.primeFrom + ":00 · ทำเพิ่มเท่านี้" : "1. ทำให้สุกก่อน " + rule.primeFrom + ":00",
+    sub: "เนื้อเปล่า ยังไม่ใส่ซอส · " + (planR ? "วัน" + planR.group + " · ตัวเลข = ที่ขายแน่ของครึ่งวันนี้ (3 ใน 4 วันขายได้อย่างน้อยเท่านี้)" + (planR.daysUsed && planR.daysUsed < 4 ? " · ข้อมูลวันแบบนี้ยังมีแค่ " + planR.daysUsed + " วัน" : "") : cookR.fromRule ? "ตัวเลข = ที่ขายช่วง " + win + " ของวันปกติ พอผ่านช่วงเร่งด่วน ไม่ได้ทำเผื่อทั้งวัน" : "ยังโหลดยอดช่วงเร่งด่วนไม่ได้ ใช้ตัวเลขสำรองไปก่อน")
+      + (pm ? " · ถ้ามีของสุกเหลือจากรอบเช้าให้หักออกเอง" : hasLeft ? " · หักของสุกที่เหลือให้แล้ว" : " · ยังไม่ได้กรอกของสุกที่เหลือ ถ้ามีของเหลือให้หักออกเอง"),
     items: cookItems,
     emptyText: cookV.hidden.length || cookR.skipped.length ? "วันนี้ไม่มีรายการที่ต้องทำสุกไว้ก่อน · ทำตามออเดอร์" : "ยังไม่มีตัวเลขของวันนี้",
     extra: formItems.length ? h("button", { type: "button", class: "btn btn-soft btn-block prep-leftbtn", onClick: () => { pst.leftVals = {}; pst.leftOpen = true; paint(root, ctx); } },
       pi("scale", 15), (hasLeft && forDate === p.today ? "แก้ของสุกที่เหลือ" : "กรอกของสุกที่เหลือ") + (forDate === p.today ? "" : " (สำหรับเช้า" + dayLabel(forDate) + ")")) : null,
   }));
   const noCook = [...new Set([...cookR.skipped, ...cookV.hidden, ...(cookR.fromRule ? [] : (p.src.noCook || []).filter(Boolean))])];
-  if (noCook.length) kids.push(foot("ไม่ต้องทำสุกไว้ก่อน (ช่วงเร่งด่วนขายน้อย ผัดตอนสั่ง): " + noCook.join(", ")));
+  if (noCook.length) kids.push(foot((planR ? "ไม่ต้องทำสุกไว้ก่อน (ขายไม่แน่นอน ผัดตอนสั่ง): " : "ไม่ต้องทำสุกไว้ก่อน (ช่วงเร่งด่วนขายน้อย ผัดตอนสั่ง): ") + noCook.join(", ")));
 
   // ข้าวที่ต้องหุงวันนี้: สคริปต์ของชีตคิดจากยอดที่คาดว่าขายทั้งวัน แล้วแตกเป็นข้าวสารตามสูตรผสม (แท็บ ตั้งค่า ในชีต)
   for (const r of (p.cookDay && p.cookDay.rice) || []) {

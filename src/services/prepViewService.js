@@ -108,6 +108,21 @@ export function cookByRule(peak, today, rule, sheetList, addDays) {
   }
   return { items, skipped, fromRule: true };
 }
+// ทำสุกแบบครึ่งวัน (ตัวเลขจากฐาน kk_cook_plan_r9): เลือกครึ่งวันตามชั่วโมงตอนนี้
+//   g = "ขายแน่" ของครึ่งวันนั้น (ทำรอบแรก) · typ = วันปกติ (ทำเพิ่มได้ถึงเท่านี้) · ขายแน่ต่ำกว่า minG = ผัดตามออเดอร์
+//   ใช้ไม่ได้ (ไม่มีแผน/ไม่มีรายการ) → คืน null ให้ผู้เรียกใช้กติกาเดิม
+export function cookByPlan(plan, hour, rule, minG) {
+  if (!plan || !plan.ok || !Array.isArray(plan.items) || !plan.items.length) return null;
+  const half = hour >= rule.splitHour ? "pm" : "am";
+  const items = [], skipped = [];
+  for (const r of plan.items) {
+    const sure = Number(r[half + "_sure"]) || 0, typ = Number(r[half]) || 0;
+    if (!r.name || typ <= 0) continue;
+    if (sure < minG) skipped.push(r.name);
+    else items.push({ name: r.name, g: sure, typ, next: half === "am" ? { sure: Number(r.pm_sure) || 0, typ: Number(r.pm) || 0 } : null });
+  }
+  return { items, skipped, fromRule: true, fromPlan: true, half, group: plan.group || "", daysUsed: Number(plan.days_used) || 0 };
+}
 // ใส่การตั้งค่าของเจ้าของทับ: ซ่อน → ย้ายไป hidden · กำหนดเอง → ใช้ตัวเลขนั้น (จำตัวเลขระบบไว้ที่ auto)
 export function applyView(items, side) {
   const shown = [], hidden = [];

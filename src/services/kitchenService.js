@@ -199,4 +199,6 @@ export function monthStart(today, back = 0) {
 export const fetchPrepPeak = (from, to, h1, h2) => cached("preppeak:" + from + ":" + to + ":" + h1 + ":" + h2, () => api.rpcStrict("prepPeak", { p_from: from, p_to: to, p_h1: h1, p_h2: h2 }));
 // ยอดขายรายเมนู → { from, to, h1, h2, excluded, days:[{d,s,n,np}], rows:[{d,s,m,q,p}] } (q = ทั้งวัน · p = ช่วงเร่งด่วน)
 export const fetchMenuSales = (from, to, h1, h2) => cached("menusales:" + from + ":" + to + ":" + h1 + ":" + h2, () => api.rpcStrict("menuSales", { p_from: from, p_to: to, p_h1: h1, p_h2: h2 }));
+// ทำสุกแบบครึ่งวันของวันที่เลือก → { ok, group, days_used, from, through, items:[{name, am, am_sure, pm, pm_sure}] }
+export const fetchCookPlan = (date) => cached("cookplan:" + date, () => api.rpcStrict("cookPlan", { p_date: date }));
 export const fetchPrepUse = (from, to) => cached("prepuse:" + from + ":" + to, () => api.rpcStrict("prepUse", { p_from: from, p_to: to }));
