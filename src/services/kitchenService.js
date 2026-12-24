@@ -201,4 +201,6 @@ export const fetchPrepPeak = (from, to, h1, h2) => cached("preppeak:" + from + "
 export const fetchMenuSales = (from, to, h1, h2) => cached("menusales:" + from + ":" + to + ":" + h1 + ":" + h2, () => api.rpcStrict("menuSales", { p_from: from, p_to: to, p_h1: h1, p_h2: h2 }));
 // ทำสุกแบบครึ่งวันของวันที่เลือก → { ok, group, days_used, from, through, items:[{name, am, am_sure, pm, pm_sure}] }
 export const fetchCookPlan = (date) => cached("cookplan:" + date, () => api.rpcStrict("cookPlan", { p_date: date }));
+// ความเร็วครัวของวันที่เลือก → { ok, n, avg, slow, set_avg, max:{min,id,items,ahead}, fastest:{...}, prev }
+export const fetchKitchenSpeed = (location, date) => cached("kspeed:" + location + ":" + date, () => api.rpcStrict("kitchenSpeed", { p_location: location, p_date: date }));
 export const fetchPrepUse = (from, to) => cached("prepuse:" + from + ":" + to, () => api.rpcStrict("prepUse", { p_from: from, p_to: to }));

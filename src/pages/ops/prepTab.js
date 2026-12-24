@@ -15,11 +15,11 @@ import { pi } from "../../components/icons.js";
 import { note, emptyState } from "../../components/components.js";
 import { bangkokToday, addDays, cachedPlan, fetchPlan, pickForToday } from "../../services/prepPlanService.js";
 import { applyCookedLeft, cachedCookedLeft, fetchCookedLeft, saveCookedLeft, cookedForDate, parseQty, cachedThawCounts, fetchThawCounts, saveThawLeft } from "../../services/kitchenCountService.js";
-import { fetchPrepUse, fetchPrepPeak, fetchCookPlan } from "../../services/kitchenService.js";
+import { fetchPrepUse, fetchPrepPeak, fetchCookPlan, fetchKitchenSpeed } from "../../services/kitchenService.js";
 import { cachedPrepView, fetchPrepView, savePrepView, normalizeView, thawByRule, cookByRule, cookByPlan, applyView, peakUse, USE_LOOKBACK_DAYS, THAW_LOOKBACK_DAYS, RULE_LIMITS, RULE_LABELS } from "../../services/prepViewService.js";
 import { toggle } from "../../components/components.js";
 import { splitHalves, thawState, thawRows, minOf } from "../../services/thawService.js";
-import { THAW_HOURS, COOK_PLAN_MIN_G } from "../../config/kitchenOps.js";
+import { THAW_HOURS, COOK_PLAN_MIN_G, RUSH_SETUP } from "../../config/kitchenOps.js";
 import { dayLabel, who, foot, card, field, textInput, primaryButton, softButton } from "./ui.js";
 
 const grams = (g) => Math.round(Number(g) || 0).toLocaleString("en-US");
@@ -32,7 +32,7 @@ const RICE_PER_DISH_G = 150;   // ข้าวสุกต่อ 1 จานม�
 // left = ของสุกที่เหลือของเช้าวันนี้ (null = ไม่มีใครกรอก → ใช้ตัวเลขเต็ม) · use = { "YYYY-MM-DD": { ชื่อ: กรัม } }
 const pst = { map: {}, fresh: false, loading: false, seq: 0, left: null, leftOpen: false, leftVals: {}, leftSaving: false, use: {}, peak: {}, peakOrders: {}, peakKey: "",
   view: cachedPrepView(), setOpen: false, draft: null, setSaving: false,
-  half: null, halfKey: "", thawCounts: cachedThawCounts(), thawOpen: null, thawVals: {}, thawSaving: false, plan: null };
+  half: null, halfKey: "", thawCounts: cachedThawCounts(), thawOpen: null, thawVals: {}, thawSaving: false, plan: null, speed: null };
 
 export function prepBody(ctx) {
   pst.map = cachedPlan().map || {};      // วาดทันทีจากชุดที่เก็บไว้ แล้วค่อยดึงของใหม่
@@ -59,6 +59,8 @@ function refresh(root, ctx) {
   };
   loadPeak(pst.view.rule);
   // ทำสุกแบบครึ่งวัน: โหลดไม่ได้ = ใช้กติกาเดิม (ช่วงเร่งด่วน) ต่อไป
+  // ความเร็วครัวเมื่อวาน (โชว์ในการ์ดตั้งโต๊ะ) · โหลดไม่ได้ = ไม่โชว์ตัวเลข
+  fetchKitchenSpeed(RUSH_SETUP.location, addDays(today, -1)).then((r) => { if (my === pst.seq) { pst.speed = r.data && r.data.ok ? r.data : null; repaint(); } }).catch(() => {});
   fetchCookPlan(today).then((r) => { if (my === pst.seq) { pst.plan = r.data || null; repaint(); } }).catch(() => {});
   // ของละลายรอบครึ่งวัน: ยอดขายทั้งวัน + ก่อนรอบกลางวัน (รวมวันนี้ที่ขายไปแล้ว) → แบ่งเช้า/บ่าย
   const loadHalf = (rule) => {
@@ -302,6 +304,15 @@ function paint(root, ctx) {
 
   // ทำไมต้องทำ: ตัวเลขจริงของรอบล่าสุด ให้เห็นว่าออเดอร์กระจุกช่วงไหน
   const pk = Object.keys(pst.peakOrders).filter((d) => d < today).sort().pop();
+  // ตั้งโต๊ะช่วงเร่งด่วน (ข้อความจาก config) + ความเร็วเมื่อวานเทียบเป้า
+  const sp = pst.speed;
+  kids.push(h("div", { class: "prep-why prep-rush" },
+    h("div", { class: "prep-why-t" }, "⏱ " + RUSH_SETUP.title),
+    sp ? h("div", { class: "prep-rush-n " + (sp.avg <= RUSH_SETUP.targetMin ? "ok" : "slow") },
+      h("b", null, String(sp.avg)), " นาที/ออเดอร์ เมื่อวาน · เป้า " + RUSH_SETUP.targetMin + " นาที"
+      + (sp.max ? " · นานสุด " + sp.max.min + " นาที (" + sp.max.id + ")" : "")) : null,
+    h("div", { class: "prep-why-b" }, RUSH_SETUP.why),
+    h("div", { class: "prep-steps" }, RUSH_SETUP.steps.map(([a, b]) => h("div", null, h("b", null, a), " " + b)))));
   kids.push(h("div", { class: "prep-why" },
     h("div", { class: "prep-why-t" }, "ทำไมต้องทำสุกไว้ก่อน"),
     h("div", { class: "prep-why-b" },

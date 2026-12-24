@@ -902,6 +902,10 @@ select.ops-input { appearance: auto; }
 .prep-steps { margin-top: 10px; border-top: 1px dashed var(--border); padding-top: 8px; display: grid; gap: 6px; font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
 .prep-steps > div { display: grid; grid-template-columns: 92px 1fr; gap: 8px; }
 .prep-steps b { color: var(--primary-deep); font-weight: 800; }
+.prep-rush-n { font-size: 13px; color: var(--text-2); margin-bottom: 6px; }
+.prep-rush-n b { font: 800 26px var(--font-display); margin-right: 4px; }
+.prep-rush-n.ok b { color: #1E8E3E; }
+.prep-rush-n.slow b { color: #D93025; }
 
 /* ---------- แท็บ "ขายรายเมนู" (pages/ops/menuSales.js) ---------- */
 .ms-gap { height: 8px; }
