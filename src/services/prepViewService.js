@@ -123,6 +123,18 @@ export function cookByPlan(plan, hour, rule, minG) {
   }
   return { items, skipped, fromRule: true, fromPlan: true, half, group: plan.group || "", daysUsed: Number(plan.days_used) || 0 };
 }
+// แผนเช้าแบบผสม (config/kitchenOps.js COOK_MIX): เมนูทำเสร็จใช้เนื้อสุกของเมื่อวานก่อน · ที่เหลือจากนั้นค่อยหักออกจากระดับเนื้อสุก
+//   left = { ชื่อเนื้อ: กรัมที่เหลือ } หรือ null (ยังไม่มีคนกรอก) → คืน { finished:[{name,g,meat,fromOld}], leftAfter:{ชื่อเนื้อ: กรัม} | null }
+export function mixFinished(mix, left) {
+  const rest = left ? { ...left } : null;
+  const finished = (mix.finished || []).map((f) => {
+    const have = rest ? Math.max(0, Number(rest[f.meat]) || 0) : 0;
+    const fromOld = Math.min(have, f.g);
+    if (rest && fromOld > 0) rest[f.meat] = have - fromOld;
+    return { name: f.name, g: f.g, meat: f.meat, fromOld };
+  });
+  return { finished, leftAfter: rest };
+}
 // ใส่การตั้งค่าของเจ้าของทับ: ซ่อน → ย้ายไป hidden · กำหนดเอง → ใช้ตัวเลขนั้น (จำตัวเลขระบบไว้ที่ auto)
 export function applyView(items, side) {
   const shown = [], hidden = [];
