@@ -228,3 +228,43 @@
 .ops2 .o-tap:last-child { border-bottom-width: 0; }
 .ops2 .o-hist { gap: 6px; padding: 8px 0; margin-right: -10px; } .ops2 .o-hist .o-qty { margin-right: 4px; }
 .ops2 .o-r9 > summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; color: var(--o-blue-ink); }
+
+/* ---------- ตารางติดผนัง A4 (pages/ops/prepPrint.js) · ขาวดำ · เห็นเฉพาะตอนสั่งพิมพ์ ---------- */
+.o-print { display: none; }
+@media print {
+  @page { size: A4; margin: 0; }
+  html:has(body.o-printing), body.o-printing { height: auto !important; min-height: 0 !important; overflow: visible !important; background: #fff !important; margin: 0 !important; padding: 0 !important; }
+  body.o-printing::before, body.o-printing::after { display: none !important; }
+  body.o-printing > *:not(.o-print) { display: none !important; }
+  body.o-printing > .o-print { display: block; color: #000; background: #fff; font-family: var(--o-body, sans-serif); font-size: 12.5px; line-height: 1.4; font-variant-numeric: tabular-nums; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .o-print * { box-sizing: border-box; }
+  .o-print .p-page { width: 210mm; height: 296mm; padding: 9mm 12mm 7mm; overflow: hidden; }
+  .o-print .p-head { border-bottom: 3px solid #000; padding-bottom: 5px; }
+  .o-print h1 { font-size: 25px; margin: 0; line-height: 1.2; font-weight: 700; color: #000; }
+  .o-print .p-sub { font-size: 11.5px; color: #333; margin-top: 2px; }
+  .o-print .p-row { display: flex; gap: 6mm; margin-top: 4mm; align-items: flex-start; }
+  .o-print .p-col { flex: 1; min-width: 0; }
+  .o-print .p-sec { border: 1.6px solid #000; border-radius: 7px; overflow: hidden; break-inside: avoid; }
+  .o-print .p-page > .p-sec { margin-top: 4mm; }
+  .o-print .p-sh { background: #000; color: #fff; padding: 5px 9px; display: flex; align-items: center; gap: 8px; }
+  .o-print .p-no { background: #fff; color: #000; border-radius: 50%; width: 23px; height: 23px; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; flex: none; }
+  .o-print .p-st { font-size: 15.5px; font-weight: 700; line-height: 1.25; }
+  .o-print .p-st span { display: block; font-weight: 400; font-size: 11.5px; }
+  .o-print .p-sn { font-size: 12px; padding: 5px 12px; background: #eee; border-bottom: 1px solid #000; }
+  .o-print table { width: 100%; border-collapse: collapse; }
+  .o-print th { font-size: 11px; font-weight: 700; text-align: left; padding: 4px 12px; border-bottom: 1.2px solid #000; color: #222; }
+  .o-print td { padding: 5px 12px; border-bottom: 1px solid #bbb; vertical-align: middle; }
+  .o-print tr:last-child td { border-bottom: none; }
+  .o-print .p-r { text-align: right; }
+  .o-print .p-nm { font-size: 17px; font-weight: 700; line-height: 1.2; }
+  .o-print .p-nt { font-size: 10.5px; color: #333; }
+  .o-print .p-g { font-size: 27px; font-weight: 700; text-align: right; white-space: nowrap; line-height: 1; }
+  .o-print .p-g small { font-size: 10.5px; font-weight: 400; margin-left: 2px; }
+  .o-print .p-half { font-size: 21px; font-weight: 700; text-align: right; white-space: nowrap; }
+  .o-print .p-tot td { border-top: 1.6px solid #000; font-weight: 700; font-size: 14px; background: #f2f2f2; padding: 4px 12px; white-space: nowrap; }
+  .o-print .p-steps { display: flex; gap: 4mm; margin-top: 4mm; }
+  .o-print .p-step { flex: 1; border: 1.2px solid #000; border-radius: 6px; padding: 6px 9px; font-size: 11.5px; line-height: 1.38; }
+  .o-print .p-step b { display: block; font-size: 12.5px; border-bottom: 1px solid #000; margin-bottom: 3px; padding-bottom: 1px; }
+  .o-print .p-foot { margin-top: 3mm; font-size: 10.5px; display: flex; gap: 6mm; }
+  .o-print .p-foot div { flex: 1; } .o-print .p-foot b { font-size: 11.5px; }
+}

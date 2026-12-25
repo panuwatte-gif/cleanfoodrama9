@@ -6,6 +6,7 @@
 //   บ่าย      = ของละลายในตู้ ตัวไหนน่าจะเหลือไม่ถึงครึ่ง (services/thawService.js)
 //   ปิดร้าน   = เอาออกจากช่องแข็งเพิ่มเท่าไหร่ + ชั่งเนื้อสุกที่เหลือ
 //   หน้าย่อย: ชั่งของที่เหลือ (ทุกคน) · ตั้งค่ารายการ ซ่อน/กำหนดตัวเลขเอง (เจ้าของ)
+//   พิมพ์ตารางติดผนัง A4 = ส่งตัวเลขชุดที่อยู่บนจอไปให้ pages/ops/prepPrint.js จัดหน้า
 // ไฟล์นี้มีแค่การแสดงผล + ปุ่มบันทึก · สูตรทั้งหมดอยู่ใน services/ · หน้าตาอยู่ที่ css/ops.css
 // ============================================================
 
@@ -17,6 +18,7 @@ import { cachedPrepView, fetchPrepView, savePrepView, normalizeView, thawByRule,
 import { splitHalves, thawState, thawRows } from "../../services/thawService.js";
 import { THAW_HOURS, COOK_PLAN_MIN_G, RUSH_SETUP, COOK_MIX } from "../../config/kitchenOps.js";
 import { img, meatImg, dishImg, riceImg } from "../../config/opsLook.js";
+import { printPrepSheet } from "./prepPrint.js";
 import { dayLabel, who, foot, textInput, primaryButton, softButton, textButton, banner, heading, section, box, seg, qty, qtyInput, note, empty, loadingBox, more, pic, nb, switchBtn, setSub, subHead } from "./ui.js";
 
 const grams = (g) => Math.round(Number(g) || 0).toLocaleString("en-US");
@@ -291,6 +293,18 @@ function buildModel(p, today, hour) {
   return { p, today, hour, rule, mix, win, last, forDate, am, pm, pmItems: pm ? rowsOf(pm, null) : [], formItems, hasLeft, mixR, cookItems, noCook, half, isMin, closing, closeRows, midRows, backup, autoThaw, thawCount, needCook, needThaw };
 }
 
+// ข้อมูลของตารางติดผนัง: ตัวเลขชุดเดียวกับบนจอ (รวมที่เจ้าของซ่อน/กำหนดเอง) · เนื้อสุก = ระดับเต็ม ไม่หักของเหลือของวันนี้
+function sheetData(m) {
+  const { mix, rule } = m, thaw = m.half ? m.closeRows.shown : m.backup.shown.map((x) => ({ name: x.name, target: x.g, min: null }));
+  return {
+    printed: dayLabel(m.today), by: clock(rule.primeFrom), basedOn: mix ? "ที่มา: " + mix.basedOn : "",
+    finished: mix ? mix.finished : [], meat: m.formItems.map((x) => ({ name: x.name, g: x.g })),
+    thaw: thaw.map((x) => ({ name: x.name, target: x.target, min: m.isMin ? x.min : null })),
+    steps: mix ? [["เช้า", mix.routine.am], ["ออเดอร์เข้า", RUSH_SETUP.pick.map(([a, b]) => a + " = " + b).join(" · ")], ["หลัง " + clock(rule.primeTo), mix.routine.pm.join(" · ")], ["ปิดร้าน", mix.routine.close]].filter((x) => x[1]) : [],
+    skip: m.noCook,
+  };
+}
+
 // ---------- ช่วงของวัน ----------
 const openLeft = (root, ctx) => () => { pst.leftVals = {}; pst.leftOpen = true; paint(root, ctx); window.scrollTo(0, 0); };
 const openThaw = (root, ctx, m) => () => { pst.thawVals = {}; pst.thawOpen = m.thawCount; paint(root, ctx); window.scrollTo(0, 0); };
@@ -332,6 +346,7 @@ function amStage(root, ctx, m) {
   kids.push(section(
     more("ทำไมต้องทำสุกไว้ก่อน", "ช่วง " + m.win + " ออเดอร์เข้าพร้อมกัน" + (pk ? " " + (pk === addDays(m.today, -1) ? "เมื่อวาน" : dayLabel(pk, { short: true }) + " ") + "เข้า " + pst.peakOrders[pk] + " ออเดอร์ในช่วงนี้" : "") + " เนื้อดิบต้องรอสุกทีละจาน คิวจะค้าง ไรเดอร์รอ ร้านโดนนับว่าช้า ถ้าเนื้อสุกไว้แล้ว ผัดกับซอส 1–2 นาทีก็จบ"),
     mix && more("กติกาปรับตัวเลขทุกสัปดาห์", h("ul", null, mix.weekly.map((t) => h("li", null, t)))),
+    softButton("พิมพ์ตารางติดผนัง (A4)", () => printPrepSheet(sheetData(m))),
     ctx.role === "owner" && softButton("ตั้งค่ารายการ (เจ้าของ)", () => { pst.draft = JSON.parse(JSON.stringify(pst.view)); pst.setOpen = true; paint(root, ctx); window.scrollTo(0, 0); }),
     ctx.role === "owner" && ctx.back && textButton("หน้าพยากรณ์ 7 วันแบบเดิม (เจ้าของ)", () => ctx.go({ name: "forecast" })),
     foot((mix ? "ที่มาของตัวเลข: " + mix.basedOn : "คำนวณจากยอดขายถึง" + dayLabel(p.src.salesThrough || p.today)) + " · น้ำหนักที่ตักขาย" + (pst.loading ? " · กำลังโหลด…" : ""))));
