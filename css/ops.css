@@ -268,3 +268,16 @@
   .o-print .p-foot { margin-top: 3mm; font-size: 10.5px; display: flex; gap: 6mm; }
   .o-print .p-foot div { flex: 1; } .o-print .p-foot b { font-size: 11.5px; }
 }
+
+/* ---------- สต๊อกรวม: กราฟ "ใช้จริงเทียบสูตร" (pages/ops/yield.js) ---------- */
+.ops2 .o-yield { margin-top: 6px; }
+.ops2 .o-ybars { position: relative; display: flex; align-items: flex-end; gap: 4px; overflow-x: auto; }
+.ops2 .o-ybars > em { position: absolute; left: 0; right: 0; border-top: 1.5px dashed #8FA6C2; pointer-events: none; }
+.ops2 .o-ybar { flex: 1 0 34px; max-width: 56px; display: flex; flex-direction: column; align-items: center; }
+.ops2 .o-ybar > span { font-size: 11px; font-weight: 700; line-height: 16px; white-space: nowrap; }
+.ops2 .o-ytrack { width: 100%; display: flex; align-items: flex-end; }
+.ops2 .o-ytrack > i { display: block; width: 100%; border-radius: 5px 5px 0 0; background: var(--o-blue); }
+.ops2 .o-ybar > small { font-size: 10px; line-height: 18px; height: 18px; color: var(--o-ink2); white-space: nowrap; }
+.ops2 .o-ybar.over i { background: #E08A3C; } .ops2 .o-ybar.under i { background: #4FA97A; }
+.ops2 .o-ybar.bad i { background: repeating-linear-gradient(135deg, #DCE6F2 0 5px, #F3F7FB 5px 10px); }
+.ops2 .o-ypct.over b { color: #B5621A; } .ops2 .o-ypct.under b { color: #2E8C5A; }

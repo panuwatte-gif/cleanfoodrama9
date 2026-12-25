@@ -8,11 +8,12 @@
 import { h } from "../../utils/dom.js";
 import { COUNT_STALE_DAYS, HISTORY_DAYS, STOCK_ALERTS } from "../../config/kitchenOps.js";
 import * as svc from "../../services/kitchenService.js";
+import { yieldSection, yieldOf, yieldChart } from "./yield.js";
 import { dayLabel, daysBetween, fmtQty, statusNotes, banner, heading, section, box, seg, groupPicker, validGroup, ALL_GROUPS, dateInput, foldRow, qty, kv, foot, note, empty, pic, softButton, loadingBox, who } from "./ui.js";
 
 // ยอดติดลบไม่เกินค่านี้ = คลาดจากการตักจริง แสดงเป็น 0 "ใกล้หมด" · ลบมากกว่านี้ = ของเข้าลงไม่ครบ แสดง "?" (หน่วยเดียวกับรายการ)
 const NEAR_ZERO = 0.15;
-const st = { date: null, other: false, rows: null, periods: [], alerts: {}, items: [], busy: null, meta: { fresh: true }, open: null, seq: 0, loadedFor: null, failed: false, grp: null };
+const st = { date: null, other: false, rows: null, periods: [], alerts: {}, items: [], busy: null, meta: { fresh: true }, open: null, seq: 0, loadedFor: null, failed: false, grp: null, yOpen: null };
 
 export function stockBody(ctx) {
   if (!st.date) st.date = svc.bangkokToday();
@@ -96,6 +97,7 @@ function detail(r, periods) {
   }
   // ส่วนต่างของแต่ละรอบนับ (ระบบคิดว่าใช้ เทียบกับ ที่หายไปจริง)
   const ps = periods.filter((p) => p.item_id === r.item_id).sort((a, b) => (a.d1 < b.d1 ? 1 : -1)).slice(0, 4);
+  if (r.has_use_src) { const yc = yieldChart(yieldOf(r.item_id, periods), r.unit); if (yc) out.push(h("div", { class: "o-dsub" }, "ใช้จริงเทียบสูตร แต่ละรอบนับ"), yc); }
   if (ps.length) {
     out.push(h("div", { class: "o-dsub" }, "ส่วนต่างของรอบนับที่ผ่านมา"));
     for (const p of ps) {
@@ -163,5 +165,6 @@ function paint(root, ctx) {
     box(groups.filter((g) => st.grp === ALL_GROUPS || g.name === st.grp).map((g) => [st.grp === ALL_GROUPS && h("h3", { class: "o-inhead" }, g.name), g.items.map(rowOf)])),
     foot("ผัก ถุง กล่อง ระบบหักให้เองไม่ได้ ตัวเลขคือยอดที่นับวันนั้นบวกของเข้า จะลดก็ต่อเมื่อนับใหม่" + (ctx.role === "owner" ? " · ผูกตัวหักได้ที่ นับสต๊อก → เพิ่มหรือแก้รายการ" : "")),
     foot("เคยนับแล้ว " + counted.length + " จาก " + rows.length + " รายการ · เลือกวันย้อนหลังได้ " + HISTORY_DAYS + " วันขึ้นไป")));
+  if (ctx.role === "owner") { const ys = yieldSection(rows, st.periods, st, () => paint(root, ctx)); if (ys) kids.push(ys); }
   root.replaceChildren(...kids);
 }

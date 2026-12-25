@@ -139,3 +139,8 @@ export const BILL_MONTHS = 6;
 export const INFLOW_MONTHS = 3;
 // นับล่าสุดเก่ากว่ากี่วัน = ขึ้นเตือนในแท็บสต๊อกรวม
 export const COUNT_STALE_DAYS = 8;
+
+// ---------- แท็บสต๊อกรวม: การ์ด "ใช้จริงเทียบสูตร" (yield loss) ----------
+//   okPct = คลาดไม่เกินกี่ % ถือว่าปกติ (สีฟ้า) · maxPeriods = โชว์กี่รอบนับล่าสุดต่อวัตถุดิบ
+//   minScale = แกนกราฟสูงอย่างน้อยกี่เท่าของสูตร (กันแท่งเตี้ยดูสูงเกินจริง)
+export const YIELD_VIEW = { okPct: 15, maxPeriods: 12, minScale: 1.5, lookbackNote: "90 วัน" };
