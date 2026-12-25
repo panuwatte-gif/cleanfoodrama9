@@ -20,7 +20,19 @@ const OPTS = [
   { k: "profit", ic: "lock", t: "กำไร / ต้นทุน", s: "ของลับเจ้าของ — เลือกได้เฉพาะส่งหาตัวเอง", owner: true },
 ];
 
+// หน้านี้ยังเป็นตัวอย่างหน้าตา: ตัวเลขในข้อความเป็นตัวเลขสมมติ ไม่ได้มาจากยอดขายจริง
+// จึงปิดการส่งไว้ (กันตัวเลขสมมติเข้ากลุ่ม LINE) — สรุปขาย/สต๊อกจริงส่งเข้า LINE อัตโนมัติทุกวันจากระบบชีตอยู่แล้ว
+// เปิดใช้ใหม่: ต่อ composeText() กับข้อมูลจริงก่อน แล้วเปลี่ยน SEND_READY เป็น true
+const SEND_READY = false;
+
 export function lineSendScreen(ctx) {
+  if (!SEND_READY) {
+    return h("div", { class: "page-wrap", style: { display: "flex", flexDirection: "column", flex: 1 } },
+      hdr({ title: "ส่งเข้ากลุ่ม LINE", sub: "ปิดใช้ชั่วคราว", onBack: ctx.back, right: h("span", { class: "catic fill" }, pi("chat", 18)) }),
+      h("div", { class: "page stack" },
+        note([bold("หน้านี้ปิดไว้ก่อน"), " — ข้อความในหน้านี้ยังเป็นตัวเลขตัวอย่าง ไม่ใช่ยอดจริงของร้าน จึงปิดปุ่มส่งเพื่อไม่ให้ตัวเลขผิดเข้ากลุ่ม"]),
+        note(["สรุปขายและสต๊อกของจริง ", bold("ส่งเข้า LINE ให้อัตโนมัติทุกวันอยู่แล้ว"), " ไม่ต้องกดส่งจากหน้านี้"])));
+  }
   lst.ctx = ctx;
   lst.sel = { report: true, sales: true, stock: true, profit: false };
   lst.remind = true; lst.asImg = false;

@@ -37,7 +37,9 @@ const addDays = (iso, n) => { const [y, m, d] = iso.split("-").map(Number); cons
 
 export function salesAnalyticsScreen(ctx) {
   const { min, max } = bounds();
-  const saved = load("salesRange", null);
+  let saved = load("salesRange", null);
+  // ช่วงที่จำไว้จบก่อนวันล่าสุดที่มีข้อมูล = ของเก่า (เช่นค้างที่ ก.ค.) → กลับไปใช้ 30 วันล่าสุด
+  if (saved && saved.to && max && saved.to < max) saved = null;
   sst.from = (saved && saved.from) || (max ? addDays(max, -29) : "");
   sst.to = (saved && saved.to) || max;
   if (sst.from < min) sst.from = min;
