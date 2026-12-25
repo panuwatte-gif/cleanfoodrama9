@@ -24,7 +24,9 @@ export function segments() {
   const lastTo = segs.reduce((m, s) => (s.to > m ? s.to : m), "");
   const dates = Object.keys(txnDaily()).sort();
   const dataMax = dates[dates.length - 1] || "";
-  if (dataMax > lastTo) segs.push({ id: "NEW", name: "ล่าสุด", from: lastTo.slice(0, 8) + "01", to: dataMax, c: "#F0A8C4" });
+  // เริ่มวันถัดจากช่วงสุดท้ายที่ตั้งไว้ (ไม่ทับช่วงเดิม) · ไม่มีช่วงเลย = เริ่มต้นเดือนของข้อมูลล่าสุด
+  const nextDay = (iso) => { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); };
+  if (dataMax > lastTo) segs.push({ id: "NEW", name: "ล่าสุด", from: lastTo ? nextDay(lastTo) : dataMax.slice(0, 8) + "01", to: dataMax, c: "#F0A8C4" });
   return segs;
 }
 export function segById(id) { return segments().find((s) => s.id === id); }

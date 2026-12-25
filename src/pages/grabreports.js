@@ -19,6 +19,8 @@ import { plMonth, monthList } from "../services/finStatementService.js";
 import { dishImageUrl } from "../data/menuImages.js";
 
 const r1 = (v) => Math.round(v * 10) / 10;
+// เดือนปัจจุบันตามเวลาไทย "YYYY-MM" (เดือนที่ยังไม่จบ ไม่ใช้เป็น "เดือนเต็มล่าสุด")
+const thisMonth = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 7);
 
 /* การ์ด KPI พาสเทล */
 function kpiCard({ emoji, label, value, sub, bg, ink }) {
@@ -252,7 +254,7 @@ export function grabReportsScreen({ back, go, role, shopCtx } = {}) {
   let latest = null;
   for (const s of segs.slice().reverse()) { const st = segStats(s.id); if (st && st.hasData) { latest = st; break; } }
   const ads = adsSummary(); const sv = sendVsUse();
-  const yms = monthList(); const lastFull = yms.filter((m) => m < "2026-07").pop();
+  const yms = monthList(); const lastFull = yms.filter((m) => m < thisMonth()).pop();
   const pl = lastFull ? plMonth(lastFull) : null;
 
   const body = h("div", null);

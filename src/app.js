@@ -68,6 +68,7 @@ import { grabImportScreen } from "./pages/grabimport.js";
 import { grabReportsScreen } from "./pages/grabreports.js";
 import { finStatementScreen } from "./pages/finstatement.js";
 import { grabAssumptionsScreen } from "./pages/grabassumptions.js";
+import { syncGrabLive } from "./services/grabLiveService.js"; // รายงาน Grab: ดึงตัวเลขที่ระบบเก็บเองทุกวัน
 import "./lib/image-slot.js"; // ลงทะเบียน <image-slot> + window.kkSlots
 // เปิดให้ <image-slot> แก้ไขได้ในแอปจริง (ปุ่มเปลี่ยนรูป/ลบรูป + ลากครอบรูป)
 // แม้ไม่มี window.omelette — เพราะรูป persist ผ่าน Supabase Storage (image-sync.js)
@@ -137,6 +138,15 @@ function showToast(message, type) {
   toastTimer = setTimeout(() => renderToast(null), 2400);
 }
 
+// รายงาน Grab (เจ้าของ): ดึงข้อมูลอัตโนมัติจากฐานข้อมูล · มีของใหม่ = วาดหน้าปัจจุบันใหม่ (ไม่วาดทับตอนกำลังพิมพ์ในช่องกรอก)
+function refreshGrabLive() {
+  if (!S.user || role() !== "owner") return;
+  syncGrabLive().then((changed) => {
+    const el = document.activeElement, typing = el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
+    if (changed && !typing) renderChrome();
+  }).catch(() => {});
+}
+
 function doLoginUser(user) {
   S.user = { ...user, role: user.role || appRoleOf(user) };
   S.tab = "home"; S.stack = [];
@@ -144,6 +154,7 @@ function doLoginUser(user) {
   renderChrome();
   // โหลดข้อมูลใหม่ด้วยสิทธิ์ของผู้ที่ล็อกอิน (สำคัญหลังปิด RLS)
   try { hydrateData(); } catch (_) {}
+  refreshGrabLive();
 }
 // login จริง: ตรวจ PIN ผ่าน authService → คืนผลให้หน้า login จัดการ feedback
 async function onLoginSubmit(pin) {
@@ -340,6 +351,7 @@ function boot() {
   // ดึงข้อมูลจริงจาก Supabase (ถ้า config ไว้) มาแทนที่แคช localStorage แล้ว
   // bumpData() ให้ทุกหน้าวาดใหม่ · ออฟไลน์ → คงใช้ข้อมูลในเครื่อง
   hydrateData();
+  refreshGrabLive();
   try { initImageSync(); } catch (_) {}
   // เก็บ forecast ของวันนี้ไว้ก่อนเห็น actual (วันละครั้ง) — สำหรับ backtest/error ภายหลัง
   try { recordTodayRuns(); } catch (_) {}

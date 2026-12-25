@@ -9,7 +9,8 @@ import { hdr, note, tag } from "../components/components.js";
 import { fmt } from "../utils/formulas.js";
 import { detectAndParse } from "../services/grabParseService.js";
 import { applyParsed, clearUploads, uploadCounts } from "../data/grabStore.js";
-import { coverage, daysInMonth, thaiMonth } from "../services/grabReportService.js";
+import { coverage, daysInMonth, thaiMonth, thaiShort } from "../services/grabReportService.js";
+import { syncGrabLive, liveInfo } from "../services/grabLiveService.js";
 
 const TYPE_META = {
   txn: { emoji: "🧾", name: "ธุรกรรม/ออเดอร์", c: "#DFF0E6", ink: "#2E7D4F" },
@@ -123,13 +124,24 @@ export function grabImportScreen({ back, toast } = {}) {
   ["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.style.background = "linear-gradient(160deg,#F2FAF5,#EDF5FC)"; }));
   drop.addEventListener("drop", (e) => { const fs = [...e.dataTransfer.files].filter((f) => /\.csv$/i.test(f.name)); if (fs.length) handleFiles(fs); });
 
+  // ข้อมูลอัตโนมัติ: บอกว่าระบบดึงเองถึงวันไหน · เปิดหน้านี้ = ดึงใหม่ทันที
+  const autoEl = h("div", null);
+  function paintAuto() {
+    const li = liveInfo();
+    autoEl.replaceChildren(note(li.days
+      ? ["ระบบดึงให้เองทุกวัน ไม่ต้องอัปไฟล์: ", h("b", null, "ยอดขาย ค่าธรรมเนียม ค่าโฆษณา"), " ถึง " + (li.financeThrough ? thaiShort(li.financeThrough) : "–") + " · ", h("b", null, "เมนู และรายชั่วโมง"), " ถึง " + (li.ordersThrough ? thaiShort(li.ordersThrough) : "–") + " · รวมทุกร้านของครัวพระราม9 · ยอดเงินโอนและรายละเอียดโฆษณา (คลิก/ออเดอร์จากโฆษณา) ยังต้องอัปไฟล์เอง · วันไหนอัปไฟล์เอง ระบบใช้ไฟล์ของคุณแทน"]
+      : "ยังดึงข้อมูลอัตโนมัติไม่ได้ (ต้องล็อกอินเป็นเจ้าของ และต่อเน็ต) · ตอนนี้ใช้ชุดข้อมูลตั้งต้นกับไฟล์ที่อัปเอง"));
+  }
+  paintAuto();
+  syncGrabLive({ force: true }).then(() => { paintAuto(); paintCoverage(); }).catch(() => {});
+
   const up = uploadCounts();
   const hasUploads = up.txn + up.menu + up.transfer + up.ads + up.peak > 0;
 
   const page = h("div", { class: "page-wrap", "data-screen-label": "grabimport" },
     hdr({ title: "อัปโหลดข้อมูล Grab", sub: "อัปทุกเดือน · ช่วงทับซ้อนได้ ไม่นับซ้ำ", onBack: back, right: h("span", { class: "owner-tag" }, pi("lock", 11), "เจ้าของ") }),
     h("div", { class: "page stack", style: { paddingBottom: "16px" } },
-      drop, input, listEl, covEl,
+      autoEl, drop, input, listEl, covEl,
       note(["ดาวน์โหลดจาก Grab Merchant: ", h("b", null, "ธุรกรรม"), " (รายงาน > Transaction) · ", h("b", null, "เมนู"), " (Insights > Menu Sales) · ", h("b", null, "เงินโอน"), " (การเงิน > Transfers) · ", h("b", null, "Ads"), " (Marketing > Report) · ", h("b", null, "Peak Hour"), " (Insights > ช่วงเวลาขายดี) — อัปช้า/ลืมอัป ไม่เป็นไร ระบบเช็คช่องโหว่ให้"], { iconName: "info" }),
       hasUploads && h("button", {
         type: "button", class: "btn btn-block", style: { color: "var(--danger)" },
