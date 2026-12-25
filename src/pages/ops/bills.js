@@ -1,21 +1,19 @@
 // ============================================================
-// pages/ops/bills.js — แท็บ "ค่าใช้จ่าย" (ค่าน้ำ ค่าไฟ · ชนิดเพิ่มได้ที่ config/kitchenOps.js)
+// pages/ops/bills.js — แท็บ "ค่าน้ำค่าไฟ" (ค่าน้ำ ค่าไฟ · ชนิดเพิ่มได้ที่ config/kitchenOps.js)
 //   1 บิล = 1 แถวในสมุด (kind "utility") · แก้ได้ ลบได้ (ลบ = ซ่อน ย้อนดูได้ในฐานข้อมูล)
 // ============================================================
 
 import { h } from "../../utils/dom.js";
-import { pi } from "../../components/icons.js";
-import { emptyState } from "../../components/components.js";
 import { UTILITY_KINDS, utilityKind } from "../../config/kitchenOps.js";
 import * as svc from "../../services/kitchenService.js";
-import { dayLabel, monthLabel, fmtBaht, fmtQty, who, statusNotes, card, field, textInput, dateInput, chips, confirmButton, primaryButton, foot, loadingBox } from "./ui.js";
+import { dayLabel, monthLabel, monthShort, fmtBaht, fmtQty, who, statusNotes, banner, formBox, heading, groupHead, section, box, qty, field, textInput, dateInput, selectInput, editButton, confirmButton, primaryButton, textButton, foot, empty, loadingBox } from "./ui.js";
 
 const MONTHS_BACK = 400;   // วันย้อนหลังที่ดึงมาแสดง (ประมาณ 13 เดือน)
 const blank = () => ({ id: null, source: UTILITY_KINDS[0].id, period: svc.bangkokToday().slice(0, 7), amount: "", units: "", log_date: svc.bangkokToday(), note: "" });
 const st = { rows: null, meta: { fresh: true }, form: blank(), saving: false, seq: 0 };
 
 export function billsBody(ctx) {
-  const root = h("div", { class: "page stack ops-page" });
+  const root = h("div", { class: "o-page" });
   paint(root, ctx);
   reload(root, ctx);
   return root;
@@ -34,7 +32,8 @@ function paint(root, ctx) {
   const f = st.form, today = svc.bangkokToday();
   const kids = [...statusNotes({ fresh: st.meta.fresh, at: st.meta.at, pending: svc.pendingCount(), rejected: svc.rejectedRows().length })];
 
-  const save = primaryButton(st.saving ? "กำลังบันทึก…" : f.id ? "บันทึกการแก้ไข" : "บันทึกค่าใช้จ่าย", async () => {
+  const saveText = () => (f.id ? "บันทึกการแก้ไข" : "บันทึก" + utilityKind(f.source).name + " " + monthShort(f.period, { withYear: true }));
+  const save = primaryButton(st.saving ? "กำลังบันทึก…" : saveText(), async () => {
     if (st.saving) return;
     const amount = svc.parseNum(f.amount), units = String(f.units).trim() === "" ? null : svc.parseNum(f.units);
     if (amount == null || amount <= 0) { ctx.toast && ctx.toast("กรอกจำนวนเงินเป็นตัวเลข", "err"); return; }
@@ -55,48 +54,46 @@ function paint(root, ctx) {
     if (root.isConnected) { paint(root, ctx); reload(root, ctx); }
   });
 
-  kids.push(card({ icon: f.id ? "✏️" : "🧾", title: f.id ? "แก้ค่าใช้จ่าย" : "บันทึกค่าใช้จ่าย" },
-    chips({ value: f.source, options: UTILITY_KINDS.map((k) => ({ v: k.id, t: k.icon + " " + k.name })), onChange: (v) => { f.source = v; f._dupOk = false; paint(root, ctx); } }),
-    field("บิลของเดือน", dateInput({ type: "month", value: f.period, max: svc.addDays(today, 31).slice(0, 7), onChange: (v) => { f.period = v; f._dupOk = false; } })).node,
-    field("จำนวนเงิน (บาท)", textInput({ value: f.amount, numeric: true, placeholder: "0", onInput: (v) => { f.amount = v; } })).node,
-    field("หน่วยที่ใช้ (ไม่รู้เว้นว่างได้)", textInput({ value: f.units, numeric: true, placeholder: "–", onInput: (v) => { f.units = v; } })).node,
+  // ป้ายหัว: เดือนนี้ยังไม่ได้จดอะไรบ้าง
+  const ymNow = today.slice(0, 7), miss = UTILITY_KINDS.filter((k) => !(st.rows || []).some((r) => r.source === k.id && periodOf(r) === ymNow));
+  kids.push(banner("bills", { title: st.rows == null ? "ค่าน้ำ ค่าไฟ" : miss.length ? monthShort(ymNow) + " ยังไม่ได้จด\n" + miss.map((k) => k.name).join(" ") : monthShort(ymNow) + " จดครบแล้ว", text: "ได้บิลมาแล้วจดทันที สิ้นเดือนจะได้เห็นว่าเดือนไหนพุ่ง" }));
+
+  // เดือนของบิล: เดือนนี้ + ย้อนหลัง 12 เดือน + เดือนหน้าเมื่อใกล้สิ้นเดือน (+ เดือนของแถวที่กำลังแก้)
+  const next = svc.addDays(today, 31).slice(0, 7), months = [...new Set([next, ...Array.from({ length: 13 }, (_, i) => svc.monthStart(today, i).slice(0, 7)), f.period])].sort().reverse();
+  const formCard = formBox(f.id && h("h2", { class: "o-h2" }, "แก้บิลที่จดไว้"),
+    h("div", { class: "o-kinds", role: "group", "aria-label": "ชนิดบิล" }, UTILITY_KINDS.map((k, i) => { const on = f.source === k.id;
+      return h("button", { type: "button", class: (i % 2 ? "o-amber" : "o-blue") + (on ? " on" : ""), "aria-pressed": on ? "true" : "false", onClick: () => { f.source = k.id; f._dupOk = false; paint(root, ctx); } }, h("i", { "aria-hidden": "true" }, k.icon), k.name); })),
+    field("จำนวนเงิน (บาท)", textInput({ value: f.amount, numeric: true, placeholder: "0", cls: "big", onInput: (v) => { f.amount = v; } })).node,
+    h("div", { class: "o-two" },
+      field("บิลของเดือน", selectInput({ value: f.period, options: months.map((m) => ({ v: m, t: monthShort(m, { withYear: true }) })), onChange: (v) => { f.period = v; f._dupOk = false; save.textContent = saveText(); } })).node,
+      field("หน่วยที่ใช้", textInput({ value: f.units, numeric: true, placeholder: "ไม่รู้เว้นว่าง", onInput: (v) => { f.units = v; } })).node),
     field("วันที่จ่าย", dateInput({ value: f.log_date, max: today, onChange: (v) => { f.log_date = v; } })).node,
-    field("หมายเหตุ", textInput({ value: f.note, placeholder: "เช่น เลขมิเตอร์ / จ่ายผ่านแอป", onInput: (v) => { f.note = v; } })).node,
-    save,
-    f.id && h("button", { type: "button", class: "btn btn-block prep-cancel", onClick: () => { st.form = blank(); paint(root, ctx); } }, "ยกเลิกการแก้ไข"),
-  ));
+    field("หมายเหตุ", textInput({ value: f.note, placeholder: "เช่น เลขมิเตอร์ จ่ายผ่านแอป", onInput: (v) => { f.note = v; } })).node,
+    save, f.id && textButton("ยกเลิกการแก้ไข", () => { st.form = blank(); paint(root, ctx); }));
+  if (f.id) formCard.classList.add("edit");
+  kids.push(formCard);
 
   if (st.rows == null) { root.replaceChildren(...kids, loadingBox()); return; }
-  if (!st.rows.length) {
-    kids.push(emptyState({ iconName: "doc", title: "ยังไม่มีค่าใช้จ่ายที่บันทึก", sub: "บันทึกบิลแรกจากฟอร์มด้านบน", compact: true }));
-  } else {
-    const byMonth = new Map();
-    for (const r of st.rows) { const k = periodOf(r); (byMonth.get(k) || byMonth.set(k, []).get(k)).push(r); }
-    for (const ym of [...byMonth.keys()].sort().reverse()) {
-      const rows = byMonth.get(ym), total = rows.reduce((s, r) => s + (Number(r.amount) || 0), 0);
-      kids.push(card({ icon: "📆", title: monthLabel(ym), right: "รวม " + fmtBaht(total) + " บาท" },
-        rows.map((r) => {
-          const k = utilityKind(r.source);
-          return h("div", { class: "ops-line" },
-            h("div", { class: "ops-line-main" },
-              h("div", { class: "ops-line-t" }, k.icon + " " + k.name),
-              h("div", { class: "ops-line-s" }, "จ่าย " + dayLabel(r.log_date, { short: true }) + (r.qty != null ? " · ใช้ " + fmtQty(r.qty) + " หน่วย" : "") + (r.by_name ? " · " + r.by_name : "") + (r.note ? " · " + r.note : ""))),
-            h("div", { class: "ops-line-q tnum" }, fmtBaht(r.amount)),
-            h("div", { class: "ops-line-u" }, "บาท"),
-            h("div", { class: "ops-line-act" },
-              h("button", { type: "button", class: "btn ops-mini", "aria-label": "แก้", onClick: () => {
-                st.form = { id: r.id, source: r.source, period: periodOf(r), amount: String(Number(r.amount)), units: r.qty == null ? "" : String(Number(r.qty)), log_date: r.log_date, note: r.note || "" };
-                paint(root, ctx); window.scrollTo(0, 0);
-              } }, pi("edit", 15)),
-              confirmButton({ label: "", confirm: "ลบ?", onConfirm: async () => {
-                await svc.voidLog({ ...r, by_name: who(ctx) });
-                ctx.toast && ctx.toast("ลบแล้ว");
-                if (st.form.id === r.id) st.form = blank();
-                if (root.isConnected) reload(root, ctx);
-              } })));
-        })));
-    }
-  }
-  kids.push(foot("ค่าใช้จ่ายในแท็บนี้แยกจากหน้าบัญชีเดิมของแอป · เพิ่มชนิดอื่น (ค่าเช่า ค่าเน็ต) แจ้งให้เพิ่มได้"));
+  const byMonth = new Map();
+  for (const r of st.rows) { const k = periodOf(r); (byMonth.get(k) || byMonth.set(k, []).get(k)).push(r); }
+  kids.push(section(heading("บิลที่จดไว้"), !st.rows.length && empty({ title: "ยังไม่มีบิล", sub: "จดบิลแรกจากด้านบน แล้วยอดรวมแต่ละเดือนจะขึ้นตรงนี้" }),
+    [...byMonth.keys()].sort().reverse().map((ym) => { const rows = byMonth.get(ym), total = rows.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+      return h("div", null, groupHead(monthLabel(ym), "รวม " + fmtBaht(total) + " บาท"), box(rows.map((r) => {
+        const k = utilityKind(r.source), name = k.name + " " + monthShort(ym, { withYear: true });
+        return h("div", { class: "o-row o-hist" },
+          h("div", { class: "o-main" }, h("b", null, k.icon + " " + k.name), h("span", { class: "o-s" }, ["จ่าย " + dayLabel(r.log_date, { short: true }), r.qty != null && "ใช้ " + fmtQty(r.qty) + " หน่วย", r.by_name, r.note].filter(Boolean).join(" · "))),
+          qty(fmtBaht(r.amount), "บาท"),
+          editButton("แก้ " + name, () => {
+            st.form = { id: r.id, source: r.source, period: periodOf(r), amount: String(Number(r.amount)), units: r.qty == null ? "" : String(Number(r.qty)), log_date: r.log_date, note: r.note || "" };
+            paint(root, ctx); window.scrollTo(0, 0);
+          }),
+          confirmButton({ aria: "ลบ " + name, onConfirm: async () => {
+            await svc.voidLog({ ...r, by_name: who(ctx) });
+            ctx.toast && ctx.toast("ลบแล้ว");
+            if (st.form.id === r.id) st.form = blank();
+            if (root.isConnected) reload(root, ctx);
+          } }));
+      }))); }),
+    foot("แยกจากหน้าบัญชีเดิมของแอป · เพิ่มชนิดอื่น (ค่าเช่า ค่าเน็ต) แจ้งให้เพิ่มได้")));
   root.replaceChildren(...kids);
 }

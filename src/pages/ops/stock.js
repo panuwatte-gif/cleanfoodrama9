@@ -6,19 +6,17 @@
 // ============================================================
 
 import { h } from "../../utils/dom.js";
-import { pi } from "../../components/icons.js";
-import { note, emptyState } from "../../components/components.js";
-import { groupIcon, COUNT_STALE_DAYS, HISTORY_DAYS, STOCK_ALERTS } from "../../config/kitchenOps.js";
+import { COUNT_STALE_DAYS, HISTORY_DAYS, STOCK_ALERTS } from "../../config/kitchenOps.js";
 import * as svc from "../../services/kitchenService.js";
-import { dayLabel, daysBetween, fmtQty, statusNotes, card, chips, dateInput, foot, loadingBox, who } from "./ui.js";
+import { dayLabel, daysBetween, fmtQty, statusNotes, banner, heading, section, box, seg, groupPicker, validGroup, ALL_GROUPS, dateInput, foldRow, qty, kv, foot, note, empty, pic, softButton, loadingBox, who } from "./ui.js";
 
 // ยอดติดลบไม่เกินค่านี้ = คลาดจากการตักจริง แสดงเป็น 0 "ใกล้หมด" · ลบมากกว่านี้ = ของเข้าลงไม่ครบ แสดง "?" (หน่วยเดียวกับรายการ)
 const NEAR_ZERO = 0.15;
-const st = { date: null, other: false, rows: null, periods: [], alerts: {}, items: [], busy: null, meta: { fresh: true }, open: null, seq: 0, loadedFor: null, failed: false };
+const st = { date: null, other: false, rows: null, periods: [], alerts: {}, items: [], busy: null, meta: { fresh: true }, open: null, seq: 0, loadedFor: null, failed: false, grp: null };
 
 export function stockBody(ctx) {
   if (!st.date) st.date = svc.bangkokToday();
-  const root = h("div", { class: "page stack ops-page" });
+  const root = h("div", { class: "o-page" });
   paint(root, ctx);
   reload(root, ctx);
   return root;
@@ -65,65 +63,53 @@ async function setAlertOff(root, ctx, itemId, off) {
 }
 
 function alertCard(root, ctx, rows) {
-  const owner = ctx.role === "owner";
-  const lines = [];
-  for (const k of STOCK_ALERTS.kinds) {
-    const list = rows.filter((r) => alertOf(r).alert === k.id);
-    if (!list.length) continue;
-    lines.push(h("div", { class: "ops-sub" }, k.t + " " + list.length + " รายการ"));
-    for (const r of list) {
-      const a = alertOf(r), sub = leftText(a);
-      lines.push(h("div", { class: "ops-alert" },
-        h("span", { class: "ops-alert-name" }, h("span", { class: "ops-tag " + k.tag }, k.t), r.name, sub && h("small", null, sub)),
-        k.id !== "out" && h("span", { class: "ops-alert-q tnum" }, fmtQty(Math.max(0, Number(r.balance)), 2) + " " + r.unit),
-        owner && h("button", { type: "button", class: "ops-alert-off", disabled: st.busy === r.item_id, onClick: () => setAlertOff(root, ctx, r.item_id, true) }, "ปิดเตือน")));
-    }
+  const owner = ctx.role === "owner", lines = [];
+  for (const k of STOCK_ALERTS.kinds) for (const r of rows.filter((x) => alertOf(x).alert === k.id)) {
+    const sub = leftText(alertOf(r));
+    lines.push(h("div", { class: "o-row" }, h("span", { class: "o-main" }, h("b", null, r.name), k.id !== "out" && h("span", { class: "o-s" }, "เหลือ " + fmtQty(Math.max(0, Number(r.balance)), 2) + " " + r.unit + (sub ? " · " + sub : ""))),
+      h("span", { class: "o-pill" + (k.id === "low" ? " low" : "") }, k.t),
+      owner && h("button", { type: "button", class: "o-link", "aria-label": "ปิดเตือน " + r.name, disabled: st.busy === r.item_id, onClick: () => setAlertOff(root, ctx, r.item_id, true) }, "ปิดเตือน")));
   }
-  const muted = rows.filter((r) => alertOf(r).alert_off === true);
-  if (!lines.length && !(owner && muted.length)) return null;
-  return card({ icon: "🔔", title: "ของหมด / ใกล้หมด", hint: lines.length ? (owner ? "รายการที่เลิกใช้หรือไม่ต้องเตือนแล้ว กด ปิดเตือน ได้ · ข้อความ LINE จะไม่เตือนรายการนั้นด้วย" : null) : "ตอนนี้ไม่มีรายการที่ต้องเตือน" },
-    lines,
-    owner && muted.length ? h("details", { class: "ops-details" },
-      h("summary", null, "ปิดแจ้งเตือนไว้ " + muted.length + " รายการ"),
-      muted.map((r) => h("div", { class: "ops-alert" },
-        h("span", { class: "ops-alert-name" }, r.name),
-        h("button", { type: "button", class: "ops-alert-off on", disabled: st.busy === r.item_id, onClick: () => setAlertOff(root, ctx, r.item_id, false) }, "เปิดเตือน")))) : null);
+  const muted = owner ? rows.filter((r) => alertOf(r).alert_off === true) : [];
+  if (!lines.length && !muted.length) return null;
+  return h("section", { class: "o-alerts" }, h("div", { class: "o-atitle" }, pic("ic-bell", 34, 36), lines.length ? "ของหมด เช็กแล้วสั่งเพิ่ม" : "ไม่มีรายการที่ต้องเตือน"), lines,
+    muted.length > 0 && h("details", null, h("summary", null, "ปิดเตือนไว้ " + muted.length + " รายการ (LINE ไม่เตือนด้วย)"),
+      muted.map((r) => h("div", { class: "o-row" }, h("span", { class: "o-main" }, h("b", null, r.name)), h("button", { type: "button", class: "o-link", "aria-label": "เปิดเตือน " + r.name, disabled: st.busy === r.item_id, onClick: () => setAlertOff(root, ctx, r.item_id, false) }, "เปิดเตือน")))));
 }
 
 function detail(r, periods) {
-  const line = (k, v, cls) => h("div", { class: "ops-kv" + (cls ? " " + cls : "") }, h("span", null, k), h("b", { class: "tnum" }, v));
+  const hint = (t) => h("div", { class: "o-hint" }, t);
   const u = " " + r.unit;
   const out = [];
   if (r.count_date) {
-    out.push(line("นับล่าสุด " + dayLabel(r.count_date, { short: true }), fmtQty(r.count_qty) + u));
-    if (Number(r.in_delivery)) out.push(line("+ รับจากทองหล่อ", "+" + fmtQty(r.in_delivery) + u));
-    if (Number(r.in_buy)) out.push(line("+ ซื้อเข้า", "+" + fmtQty(r.in_buy) + u));
-    if (Number(r.waste)) out.push(line("− ของเสีย", "−" + fmtQty(r.waste) + u));
-    if (r.has_use_src) out.push(line("− ใช้ไป (ระบบหักจากยอดขาย" + (Number(r.factor) !== 1 ? " × " + fmtQty(r.factor, 2) : "") + ")", "−" + fmtQty(r.use_adj) + u));
-    else out.push(line("− ใช้ไป", "ระบบหักให้ไม่ได้", "muted"));
-    out.push(line("= ยอดตามระบบ", fmtQty(r.balance) + u, "sum"));
-    if (Number(r.balance) < -NEAR_ZERO) out.push(h("div", { class: "ops-hint" }, "ยอดติดลบไม่ได้แปลว่าของขาด · แปลว่าขายออกมากกว่าของที่มีบันทึกเข้า = มีของเข้าที่ยังไม่ได้ลง หรือรอบนับล่าสุดนับไม่ครบ · นับรายการนี้ใหม่ ยอดจะกลับมาตรง"));
-    else if (Number(r.balance) < 0) out.push(h("div", { class: "ops-hint" }, "คลาดเล็กน้อยจากการตักจริง · ถือว่าใกล้หมด"));
+    out.push(kv("นับล่าสุด " + dayLabel(r.count_date, { short: true }), fmtQty(r.count_qty) + u));
+    if (Number(r.in_delivery)) out.push(kv("รับจากทองหล่อ", "+" + fmtQty(r.in_delivery) + u));
+    if (Number(r.in_buy)) out.push(kv("ซื้อเข้า", "+" + fmtQty(r.in_buy) + u));
+    if (Number(r.waste)) out.push(kv("ของเสีย", "−" + fmtQty(r.waste) + u));
+    if (r.has_use_src) out.push(kv("ใช้ไป คิดจากยอดขาย" + (Number(r.factor) !== 1 ? " × " + fmtQty(r.factor, 2) : ""), "−" + fmtQty(r.use_adj) + u));
+    else out.push(kv("ใช้ไป", "ระบบหักให้ไม่ได้"));
+    out.push(kv("เหลือตามระบบ", fmtQty(r.balance) + u, "sum"));
+    if (Number(r.balance) < -NEAR_ZERO) out.push(hint("ยอดติดลบไม่ได้แปลว่าของขาด · แปลว่าขายออกมากกว่าของที่มีบันทึกเข้า = มีของเข้าที่ยังไม่ได้ลง หรือรอบนับล่าสุดนับไม่ครบ · นับรายการนี้ใหม่ ยอดจะกลับมาตรง"));
+    else if (Number(r.balance) < 0) out.push(hint("คลาดเล็กน้อยจากการตักจริง · ถือว่าใกล้หมด"));
   } else {
-    out.push(h("div", { class: "ops-hint" }, "ยังไม่เคยนับ · ยอดจะเริ่มขึ้นหลังนับครั้งแรก"));
+    out.push(hint("ยังไม่เคยนับ · ยอดจะเริ่มขึ้นหลังนับครั้งแรก"));
   }
   // ส่วนต่างของแต่ละรอบนับ (ระบบคิดว่าใช้ เทียบกับ ที่หายไปจริง)
   const ps = periods.filter((p) => p.item_id === r.item_id).sort((a, b) => (a.d1 < b.d1 ? 1 : -1)).slice(0, 4);
   if (ps.length) {
-    out.push(h("div", { class: "ops-sub" }, "ส่วนต่างของรอบนับที่ผ่านมา"));
+    out.push(h("div", { class: "o-dsub" }, "ส่วนต่างของรอบนับที่ผ่านมา"));
     for (const p of ps) {
       const actual = Number(p.actual), sys = Number(p.use_sys);
-      out.push(h("div", { class: "ops-kv sm" },
-        h("span", null, dayLabel(p.d0, { short: true }) + " → " + dayLabel(p.d1, { short: true }) + " · หายจริง " + fmtQty(actual) + (r.has_use_src ? " · ระบบคิด " + fmtQty(sys) : "")),
-        h("b", { class: "tnum" }, !r.has_use_src || !(sys > 0) ? "–" : actual < 0 ? "ของเพิ่ม?" : (pct(actual / sys) > 0 ? "+" : "") + pct(actual / sys) + "%")));
+      out.push(kv(dayLabel(p.d0, { short: true }) + " → " + dayLabel(p.d1, { short: true }) + " · หายจริง " + fmtQty(actual) + (r.has_use_src ? " · ระบบคิด " + fmtQty(sys) : ""),
+        !r.has_use_src || !(sys > 0) ? "–" : actual < 0 ? "ของเพิ่ม?" : (pct(actual / sys) > 0 ? "+" : "") + pct(actual / sys) + "%"));
     }
     if (r.has_use_src) {
-      out.push(h("div", { class: "ops-hint" }, Number(r.factor_n) >= 2
+      out.push(hint(Number(r.factor_n) >= 2
         ? "ระบบปรับตัวหักให้แล้ว (× " + fmtQty(r.factor, 2) + ") จาก " + r.factor_n + " รอบนับล่าสุด"
         : "มีรอบนับ " + (r.factor_n || 0) + " รอบ · ระบบจะเริ่มปรับตัวหักเองเมื่อมีครบ 2 รอบ (กันปรับตามตัวเลขรอบเดียวที่อาจนับพลาด)"));
     }
   }
-  return h("div", { class: "ops-detail" }, out);
+  return out;
 }
 
 function paint(root, ctx) {
@@ -132,59 +118,50 @@ function paint(root, ctx) {
 
   const pick = st.other ? "o" : date === today ? "t" : date === svc.addDays(today, -7) ? "w" : "o";
   const setDate = (d) => { st.date = d; st.rows = null; st.open = null; paint(root, ctx); reload(root, ctx); };
-  kids.push(card({ icon: "📅", title: "ดูยอด ณ สิ้นวันไหน" },
-    chips({ value: pick, options: [{ v: "t", t: "วันนี้" }, { v: "w", t: "7 วันก่อน" }, { v: "o", t: "เลือกวัน" }], onChange: (v) => {
+  const picker = [
+    seg({ value: pick, label: "ดูยอดสิ้นวันไหน", options: [{ v: "t", t: "วันนี้" }, { v: "w", t: "7 วันก่อน" }, { v: "o", t: "เลือกวัน" }], onChange: (v) => {
       if (v === "o") { st.other = true; paint(root, ctx); return; }
       st.other = false; setDate(v === "t" ? today : svc.addDays(today, -7));
     } }),
-    pick === "o" && h("div", { class: "ops-gap" }, dateInput({ value: date, max: today, onChange: (v) => setDate(v > today ? today : v) }))));
+    pick === "o" && dateInput({ value: date, max: today, label: "ดูยอดสิ้นวันที่", onChange: (v) => setDate(v > today ? today : v) })];
 
-  if (st.rows == null || st.loadedFor !== date) { root.replaceChildren(...kids, loadingBox("กำลังคำนวณยอด…")); return; }
+  if (st.rows == null || st.loadedFor !== date) { root.replaceChildren(...kids, section(picker), loadingBox("กำลังคำนวณยอด…")); return; }
   if (st.failed) {
-    root.replaceChildren(...kids, emptyState({ iconName: "alert", title: "โหลดยอดสต๊อกไม่ได้", sub: "เช็กสัญญาณเน็ต แล้วกดปุ่มโหลดใหม่มุมขวาบน",
-      action: h("button", { type: "button", class: "btn btn-soft", onClick: () => { st.rows = null; paint(root, ctx); reload(root, ctx); } }, pi("refresh", 15), "ลองอีกครั้ง") }));
+    root.replaceChildren(...kids, section(picker), empty({ title: "โหลดยอดสต๊อกไม่ได้", sub: "เช็กสัญญาณเน็ต แล้วลองใหม่", action: softButton("ลองอีกครั้ง", () => { st.rows = null; paint(root, ctx); reload(root, ctx); }) }));
     return;
   }
-  const rows = st.rows.filter((r) => r.active !== false);
-  if (!rows.length) { root.replaceChildren(...kids, emptyState({ iconName: "box", title: "ยังไม่มีรายการสต๊อก", sub: "เพิ่มรายการได้ที่แท็บ นับสต๊อก" })); return; }
+  const rows = st.rows.filter((r) => r.active !== false).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+  if (!rows.length) { root.replaceChildren(...kids, section(picker), empty({ title: "ยังไม่มีรายการสต๊อก", sub: "เพิ่มรายการได้ที่แท็บ นับสต๊อก" })); return; }
 
-  // สรุป + คำเตือน
-  const counted = rows.filter((r) => r.count_date);
-  const lastCount = counted.map((r) => r.count_date).sort().pop();
+  // ป้ายหัว + คำเตือน
+  const counted = rows.filter((r) => r.count_date), lastCount = counted.map((r) => r.count_date).sort().pop();
   const neg = rows.filter((r) => r.count_date && Number(r.balance) < -NEAR_ZERO && alertOf(r).alert_off !== true);
-  const never = rows.filter((r) => !r.count_date);
+  const nOf = (id) => rows.filter((r) => alertOf(r).alert === id).length, out = nOf("out"), low = nOf("low"), when = date === today ? "" : "สิ้นวัน " + dayLabel(date, { short: true }) + "\n";
+  kids.push(banner("stock", { title: when + (out ? "หมดแล้ว " + out + " อย่าง" : low ? "ใกล้หมด " + low + " อย่าง" : "ของยังพอทุกอย่าง"), text: "ยอดนี้ระบบคิดจากที่นับ บวกของเข้า ลบที่ขาย" }));
   if (lastCount) {
     const age = daysBetween(lastCount, date);
-    if (age > COUNT_STALE_DAYS) kids.push(note("นับล่าสุด " + dayLabel(lastCount) + " (" + age + " วันก่อน) · ยอดในหน้านี้เริ่มคลาดจากของจริง ควรนับใหม่", { amber: true, iconName: "alert" }));
+    if (age > COUNT_STALE_DAYS) kids.push(note("นับล่าสุด " + dayLabel(lastCount) + " (" + age + " วันก่อน) ยอดในหน้านี้เริ่มคลาดจากของจริง ควรนับใหม่", { tone: "warn" }));
   }
-  if (neg.length) kids.push(note("มี " + neg.length + " รายการที่ของเข้าลงไม่ครบ: " + neg.slice(0, 4).map((r) => r.name).join(", ") + (neg.length > 4 ? " …" : "") + " · ไม่ได้แปลว่าของขาด · ระบบรู้ว่าขายออก แต่ไม่รู้ว่าของเข้ามา · นับรายการเหล่านี้ใหม่ในแท็บนับสต๊อก", { amber: true, iconName: "alert" }));
-
+  if (neg.length) kids.push(note(neg.length + " รายการของเข้าลงไม่ครบ: " + neg.slice(0, 4).map((r) => r.name).join(", ") + (neg.length > 4 ? " …" : "") + " · ไม่ได้แปลว่าของขาด ระบบรู้ว่าขายออก แต่ไม่รู้ว่าของเข้ามา นับรายการเหล่านี้ใหม่ ยอดจะกลับมาตรง", { tone: "warn" }));
   const ac = alertCard(root, ctx, rows);
   if (ac) kids.push(ac);
 
+  // ยอดแยกหมวด
   const groups = [];
   for (const r of rows) { let g = groups.find((x) => x.name === r.grp); if (!g) { g = { name: r.grp, items: [] }; groups.push(g); } g.items.push(r); }
-  for (const g of groups) {
-    kids.push(card({ icon: groupIcon(g.name), title: g.name, right: g.items.length + " รายการ" },
-      g.items.map((r) => {
-        const open = st.open === r.item_id, bal = Number(r.balance), al = alertOf(r);
-        const tag = !r.count_date ? h("span", { class: "ops-tag gray" }, "ยังไม่เคยนับ")
-          : bal < -NEAR_ZERO ? h("span", { class: "ops-tag amber" }, "ของเข้าลงไม่ครบ · นับใหม่")
-          : al.alert === "out" ? h("span", { class: "ops-tag red" }, "หมด")
-          : al.alert === "low" ? h("span", { class: "ops-tag amber" }, "ใกล้หมด")
-          : al.alert_off === true ? h("span", { class: "ops-tag gray" }, "ปิดเตือน")
-          : bal <= 0 ? h("span", { class: "ops-tag gray" }, "หมด")
-          : !r.has_use_src ? h("span", { class: "ops-tag gray" }, "ยอดนับ " + dayLabel(r.count_date, { short: true })) : null;
-        return h("div", { class: "ops-stock" + (open ? " open" : "") },
-          h("button", { type: "button", class: "ops-stock-row", onClick: () => { st.open = open ? null : r.item_id; paint(root, ctx); } },
-            h("span", { class: "ops-stock-name" }, r.name, tag),
-            h("span", { class: "ops-stock-q tnum" + (bal < -NEAR_ZERO ? " unknown" : "") }, !r.count_date ? "–" : bal < -NEAR_ZERO ? "?" : fmtQty(Math.max(0, bal), 2)),
-            h("span", { class: "ops-line-u" }, r.unit),
-            pi(open ? "chevd" : "chev", 14)),
-          open && detail(r, st.periods));
-      })));
-  }
-  kids.push(foot("แตะรายการเพื่อดูที่มาของตัวเลข · " + counted.length + " จาก " + rows.length + " รายการเคยนับแล้ว" + (never.length ? " · ยังไม่เคยนับ " + never.length : "") + " · ดูย้อนหลังได้ " + HISTORY_DAYS + " วันขึ้นไป (เลือกวัน)"));
-  kids.push(foot("รายการที่มีป้ายเทา ยอดนับ + วันที่: ระบบหักการใช้ให้ไม่ได้ (ไม่รู้ว่าขายแล้วใช้เท่าไหร่) ตัวเลขคือยอดที่นับวันนั้น บวกของเข้า · จะลดก็ต่อเมื่อนับใหม่" + (ctx.role === "owner" ? " · ผูกตัวหักได้ที่ นับสต๊อก → เพิ่ม/แก้รายการ" : "")));
+  st.grp = validGroup(st.grp, groups.map((g) => g.name));
+  const rowOf = (r) => {
+    const open = st.open === r.item_id, bal = Number(r.balance), al = alertOf(r), days = al.days_left;
+    const [sub, cls] = !r.count_date ? ["ยังไม่เคยนับ"] : bal < -NEAR_ZERO ? ["ของเข้าลงไม่ครบ นับใหม่", "warn"] : al.alert === "out" ? ["หมดแล้ว", "bad"]
+      : al.alert === "low" ? [leftText(al) || "ใกล้หมด", "warn"] : al.alert_off === true ? ["ปิดเตือนไว้"] : bal <= 0 ? ["หมด"]
+      : !r.has_use_src ? ["ยอดนับ " + dayLabel(r.count_date, { short: true })] : days != null ? ["พอใช้อีกราว " + fmtQty(days, Number(days) < 10 ? 1 : 0) + " วัน"] : ["ช่วงนี้ยังไม่มีการใช้"];
+    return foldRow({ open, onToggle: () => { st.open = open ? null : r.item_id; paint(root, ctx); }, title: r.name, sub, subCls: cls,
+      right: qty(!r.count_date ? "–" : bal < -NEAR_ZERO ? "?" : fmtQty(Math.max(0, bal), 2), r.unit, "md"), detail: open && detail(r, st.periods) });
+  };
+  kids.push(section(heading("ของที่เหลือ", "แตะรายการเพื่อดูว่าตัวเลขมาจากไหน"), picker,
+    groupPicker({ value: st.grp, groups: groups.map((g) => g.name), onChange: (g) => { st.grp = g; st.open = null; paint(root, ctx); } }),
+    box(groups.filter((g) => st.grp === ALL_GROUPS || g.name === st.grp).map((g) => [st.grp === ALL_GROUPS && h("h3", { class: "o-inhead" }, g.name), g.items.map(rowOf)])),
+    foot("ผัก ถุง กล่อง ระบบหักให้เองไม่ได้ ตัวเลขคือยอดที่นับวันนั้นบวกของเข้า จะลดก็ต่อเมื่อนับใหม่" + (ctx.role === "owner" ? " · ผูกตัวหักได้ที่ นับสต๊อก → เพิ่มหรือแก้รายการ" : "")),
+    foot("เคยนับแล้ว " + counted.length + " จาก " + rows.length + " รายการ · เลือกวันย้อนหลังได้ " + HISTORY_DAYS + " วันขึ้นไป")));
   root.replaceChildren(...kids);
 }

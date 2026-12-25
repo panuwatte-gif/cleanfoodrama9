@@ -9,13 +9,15 @@
 //   bump CACHE เมื่อเปลี่ยนกลยุทธ์/ล้างของเก่า
 // ============================================================
 
-const CACHE = "cfr9-shell-v28";
+const CACHE = "cfr9-shell-v29";
 const CORE = [
   "./",
   "./index.html",
   "./_ds/colors_and_type.css",
   "./css/cookbook.css",
   "./css/proto.css",
+  "./css/kawaii.css",
+  "./css/ops.css",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",

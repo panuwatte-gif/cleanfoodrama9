@@ -6,22 +6,24 @@
 // ============================================================
 
 import { h } from "../../utils/dom.js";
-import { emptyState } from "../../components/components.js";
 import { buySource, billSourceId, INFLOW_MONTHS } from "../../config/kitchenOps.js";
+import { INFLOW_LOOK } from "../../config/opsLook.js";
 import * as svc from "../../services/kitchenService.js";
-import { dayLabel, monthLabel, fmtQty, statusNotes, card, chips, foot, loadingBox } from "./ui.js";
+import { dayLabel, monthLabel, fmtQty, statusNotes, banner, groupHead, box, seg, qty, pic, foot, empty, softButton, loadingBox } from "./ui.js";
+
+const DAYS_FIRST = 7;   // แสดงกี่วันก่อนกด "ดูวันก่อนหน้า"
 
 // ตัวกรองที่มา (kind มาจากฐานข้อมูล: delivery / bill / staff)
 const KINDS = [
   { v: "all", t: "ทั้งหมด" },
   { v: "delivery", t: "ทองหล่อส่ง" },
-  { v: "bill", t: "เจ้าของสั่งให้" },
+  { v: "bill", t: "เจ้าของสั่ง" },
   { v: "staff", t: "พนักงานซื้อ" },
 ];
-const st = { rows: null, failed: false, meta: { fresh: true }, ym: null, kind: "all", seq: 0 };
+const st = { rows: null, failed: false, meta: { fresh: true }, ym: null, kind: "all", all: false, seq: 0 };
 
 export function inflowBody(ctx) {
-  const root = h("div", { class: "page stack ops-page" });
+  const root = h("div", { class: "o-page" });
   paint(root, ctx);
   reload(root, ctx);
   return root;
@@ -41,34 +43,37 @@ function paint(root, ctx) {
   const today = svc.bangkokToday();
   const kids = [...statusNotes({ fresh: st.meta.fresh, at: st.meta.at })];
   if (st.rows == null) { root.replaceChildren(...kids, loadingBox()); return; }
-  if (st.failed) { root.replaceChildren(...kids, emptyState({ iconName: "alert", title: "โหลดข้อมูลไม่ได้", sub: "เช็กอินเทอร์เน็ต แล้วกดปุ่มโหลดใหม่มุมขวาบน", compact: true })); return; }
+  if (st.failed) { root.replaceChildren(...kids, empty({ title: "โหลดข้อมูลไม่ได้", sub: "เช็กอินเทอร์เน็ต แล้วกดปุ่มโหลดใหม่มุมขวาบน" })); return; }
 
   const months = []; for (let i = 0; i < INFLOW_MONTHS; i++) months.push(svc.monthStart(today, i).slice(0, 7));
   if (!st.ym || !months.includes(st.ym)) st.ym = months[0];
-  kids.push(card({ icon: "📅", title: "ดูเดือนไหน" },
-    chips({ value: st.ym, options: months.map((m) => ({ v: m, t: monthLabel(m) })), onChange: (v) => { st.ym = v; paint(root, ctx); } }),
-    chips({ value: st.kind, options: KINDS, onChange: (v) => { st.kind = v; paint(root, ctx); } })));
+  // ป้ายหัว = ของเข้าวันล่าสุดของทุกทาง (ไม่ขึ้นกับตัวกรองด้านล่าง)
+  const last = st.rows.map((r) => String(r.d)).filter((d) => d <= today).sort().pop(), lastRows = st.rows.filter((r) => r.d === last);
+  kids.push(last ? banner("inflow", { title: (last === today ? "วันนี้" : dayLabel(last)) + "\nของเข้า " + lastRows.length + " อย่าง", text: "มาจาก " + [...new Set(lastRows.map(srcName))].join(" · ") })
+    : banner("inflow", { title: "ยังไม่มีของเข้า", text: INFLOW_MONTHS + " เดือนล่าสุด" }));
+  kids.push(h("section", { class: "o-tight" },
+    seg({ value: st.ym, label: "เดือน", options: months.map((m) => ({ v: m, t: monthLabel(m).split(" ")[0] })), onChange: (v) => { st.ym = v; st.all = false; paint(root, ctx); } }),
+    seg({ value: st.kind, label: "มาจากทางไหน", options: KINDS, onChange: (v) => { st.kind = v; st.all = false; paint(root, ctx); } })));
 
   const rows = st.rows.filter((r) => String(r.d).slice(0, 7) === st.ym && (st.kind === "all" || r.kind === st.kind));
   if (!rows.length) {
-    kids.push(emptyState({ iconName: "cart", title: "ไม่มีของเข้าใน" + monthLabel(st.ym), compact: true }));
+    kids.push(empty({ title: st.kind === "all" ? "ไม่มีของเข้าใน" + monthLabel(st.ym) : monthLabel(st.ym).split(" ")[0] + "ไม่มีของเข้าจากทางนี้" }));
     root.replaceChildren(...kids); return;
   }
   const byDate = new Map();
   for (const r of rows) (byDate.get(r.d) || byDate.set(r.d, []).get(r.d)).push(r);
-  for (const d of [...byDate.keys()].sort().reverse()) {
+  const dates = [...byDate.keys()].sort().reverse();
+  for (const d of st.all ? dates : dates.slice(0, DAYS_FIRST)) {
     const list = byDate.get(d).sort((a, b) => srcName(a).localeCompare(srcName(b), "th"));
-    const from = [...new Set(list.map(srcName))];
-    kids.push(card({ icon: "📥", title: dayLabel(d), right: list.length + " รายการ", hint: "มาจาก: " + from.join(" · ") },
-      list.map((r) => h("div", { class: "ops-line" },
-        h("div", { class: "ops-line-main" },
-          h("div", { class: "ops-line-t sm" }, r.item_name && r.kind === "staff" ? r.item_name : (r.title || r.item_name || "–")),
-          h("div", { class: "ops-line-s" + (r.item_id ? " ok" : "") },
-            h("span", { class: "ops-tag " + (r.kind === "delivery" ? "blue" : r.kind === "bill" ? "amber" : "gray") }, srcName(r)),
-            r.item_id ? " เข้าสต๊อก " + r.item_name + " +" + fmtQty(r.item_qty) + " " + (r.item_unit || "") : " ไม่ได้ผูกกับสต๊อก")),
-        h("div", { class: "ops-line-q tnum sm" }, fmtQty(r.qty)),
-        h("div", { class: "ops-line-u" }, r.unit || "")))));
+    kids.push(h("section", null, groupHead(dayLabel(d), list.length + " รายการ"), box(list.map((r) => {
+      const [icon, tone] = INFLOW_LOOK[r.kind] || INFLOW_LOOK.bill;
+      return h("div", { class: "o-row" }, h("span", { class: "o-icontile o-" + tone }, pic(icon, 30, 30)),
+        h("div", { class: "o-main" }, h("b", { class: "sm" }, r.item_name && r.kind === "staff" ? r.item_name : (r.title || r.item_name || "–")),
+          h("span", { class: "o-s" }, srcName(r) + " · ", h("span", { class: r.item_id ? "ok" : "warn" }, r.item_id ? "เข้าสต๊อก " + r.item_name + " +" + fmtQty(r.item_qty) + " " + (r.item_unit || "") : "ยังไม่ผูกกับสต๊อก"))),
+        qty(fmtQty(r.qty), r.unit || ""));
+    }))));
   }
-  kids.push(foot("\"ไม่ได้ผูกกับสต๊อก\" = ของนั้นไม่มีในรายการที่ร้านนับ หรือชื่อในบิลยังจับคู่ไม่ได้ ยอดสต๊อกจะไม่เปลี่ยนจนกว่าจะนับ · อยากให้ผูก แจ้งเจ้าของ"));
+  if (!st.all && dates.length > DAYS_FIRST) kids.push(softButton("ดูวันก่อนหน้าอีก " + (dates.length - DAYS_FIRST) + " วัน", () => { st.all = true; paint(root, ctx); }));
+  kids.push(foot("\"ยังไม่ผูกกับสต๊อก\" คือของนั้นไม่มีในรายการที่ร้านนับ หรือชื่อในบิลยังจับคู่ไม่ได้ ยอดสต๊อกจะไม่เปลี่ยนจนกว่าจะนับใหม่ อยากให้ผูก แจ้งเจ้าของ"));
   root.replaceChildren(...kids);
 }
