@@ -17,7 +17,7 @@ export function shapeFeed(f) {
   const txnDaily = {}, peakHours = {};
   for (const t of f.txn || []) txnDaily[t.d] = { o: Number(t.o) || 0, ns: Number(t.ns) || 0, po: Number(t.po) || 0, a: Number(t.a) || 0, n: t.n == null ? null : Number(t.n), hr: t.hr || {} };
   for (const d in f.hours || {}) { const a = new Array(24).fill(0); for (const hh in f.hours[d]) if (hh >= 0 && hh < 24) a[Number(hh)] = Number(f.hours[d][hh]) || 0; peakHours[d] = a; }
-  return { txnDaily, feeMonthly: f.fee || {}, peakHours, menuNames: f.menuNames || [], menu: f.menu || {}, financeThrough: f.financeThrough || null, ordersThrough: f.ordersThrough || null, at: new Date().toISOString() };
+  return { txnDaily, feeMonthly: f.fee || {}, peakHours, menuNames: f.menuNames || [], menu: f.menu || {}, byStore: f.byStore || {}, financeThrough: f.financeThrough || null, ordersThrough: f.ordersThrough || null, at: new Date().toISOString() };
 }
 
 // คืน true = มีข้อมูลใหม่เข้ามา (หน้าที่เปิดอยู่ควรวาดใหม่) · force = ไม่สนช่วงพัก

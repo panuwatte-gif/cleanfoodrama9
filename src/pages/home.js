@@ -28,26 +28,52 @@ import { incomeRows, expenseRows, items as allItems } from "../data/store.js";
 import { load, save } from "../utils/storage.js";
 import { PEAK_DAILY } from "../data/peakhours.js";
 import { GRAB_DAILY, grabMonth, menuShare } from "../data/grabData.js";
-import { menuDaily as gMenuDaily, menuItems as gMenuItems } from "../data/grabStore.js";
+import { menuDaily as gMenuDaily, menuItems as gMenuItems, storeDaily } from "../data/grabStore.js";
+import { MENU_SALES } from "../config/kitchenOps.js";
+import * as kitchen from "../services/kitchenService.js";
 import { breakevenScenarios, breakevenNetSalesPerDay, prepTable, segments, DOW_TH } from "../services/grabReportService.js";
 
 const MONTH_ABBR = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 const WD_FULL = ["จันทร์", "อังคาร", "พุธ", "พฤหัส", "ศุกร์", "เสาร์", "อาทิตย์"];
 const wdIdx = (iso) => { const [y, m, d] = iso.split("-").map(Number); return (new Date(y, m - 1, d).getDay() + 6) % 7; };
 
-// แท็บเลือกร้าน (เจ้าของ) — รวมทุกร้าน + รายร้าน · ตาม reference
+// แท็บเลือกร้าน (เจ้าของ) — รวม 2 ร้าน + รายร้าน · รายชื่อร้านมาจาก MENU_SALES.stores (config/kitchenOps.js)
+//   ยอดแยกร้านมาจากข้อมูลอัตโนมัติ (storeDaily) · เพิ่มร้าน = เพิ่ม 1 บรรทัดใน config
+const HOME_STORES = MENU_SALES.stores;
+const homeView = () => { const v = load("homeStoreTab", "all"); return HOME_STORES.some((x) => x.match === v) ? v : "all"; };
+// แถวรายวันของร้านที่ตรงคำ match: [{ d, o, g, n, a }] เรียงตามวัน
+function storeRows(match) {
+  const B = storeDaily(), out = {};
+  for (const name in B) { if (!name.includes(match)) continue;
+    for (const d in B[name]) { const x = B[name][d], r = out[d] || (out[d] = { d, o: 0, g: 0, n: 0, a: 0 }); r.o += Number(x.o) || 0; r.g += Number(x.ns) || 0; r.n += Number(x.n) || 0; r.a += Number(x.a) || 0; } }
+  return Object.values(out).sort((p, q) => (p.d < q.d ? -1 : 1));
+}
 function storeTabs(shopCtx) {
-  if (!shopCtx || !shopCtx.shops) return null;
-  const view = load("homeStoreTab", "all");
-  const firstShop = (shopCtx.shops[0] || {}).name;
-  const chip = (key, label, soon, onClick) => h("button", {
-    type: "button", class: "hstore-chip" + (view === key ? " on" : "") + (soon ? " soon" : ""),
-    onClick,
-  }, h("span", { class: "hstore-ic" }, key === "all" ? pi("grid", 14) : cic("store", 20)), label, soon && h("span", { class: "hstore-soon" }, "เร็วๆนี้"));
-  return h("div", { class: "home-stores" },
-    chip("all", "รวมทุกร้าน", false, () => { save("homeStoreTab", "all"); shopCtx.setShop(firstShop); }),
-    shopCtx.shops.map((s) => chip(s.name, s.name, false, () => { save("homeStoreTab", s.name); shopCtx.setShop(s.name); })),
-  );
+  const view = homeView();
+  const pick = (k) => { save("homeStoreTab", k); if (shopCtx && shopCtx.setShop) shopCtx.setShop(shopCtx.shop); };
+  const chip = (key, label) => h("button", { type: "button", class: "hstore-chip" + (view === key ? " on" : ""), onClick: () => pick(key) },
+    h("span", { class: "hstore-ic" }, key === "all" ? pi("grid", 14) : cic("store", 20)), label);
+  return h("div", { class: "home-stores" }, chip("all", "รวม " + HOME_STORES.length + " ร้าน"), HOME_STORES.map((x) => chip(x.match, x.t)));
+}
+
+// การ์ดของหมด/ใกล้หมด จากสต๊อกรวมของครัว (ชุดเดียวกับแท็บสต๊อกในหน้าเตรียมของ) — เติมตัวเลขเมื่อดึงเสร็จ
+function stockAlertCard(go, onCount) {
+  const box = h("div", { class: "card dash-card", "data-home-stock": "1" }, h("div", { style: { fontSize: "12.5px", color: "var(--muted)" } }, "กำลังดูสต๊อก…"));
+  const today = kitchen.bangkokToday();
+  Promise.all([kitchen.fetchAlerts(today), kitchen.fetchStock(today)]).then(([a, s]) => {
+    if (!a.data || !s.data) { box.replaceChildren(h("div", { style: { fontSize: "12.5px", color: "var(--muted)" } }, "ดูสต๊อกไม่ได้ตอนนี้ เปิดหน้าเตรียมของเพื่อดูอีกครั้ง")); onCount && onCount(null); return; }
+    const row = Object.fromEntries(s.data.map((x) => [x.item_id, x]));
+    const of = (id) => a.data.filter((x) => x.alert === id && x.alert_off !== true && row[x.item_id]).map((x) => row[x.item_id]);
+    const out = of("out"), low = of("low");
+    onCount && onCount(out.length + low.length);
+    const line = (label, color, list, fmtOne) => list.length ? h("div", { style: { fontSize: "13px", lineHeight: 1.6 } }, h("b", { style: { color } }, label + " " + list.length + ": "), list.map(fmtOne).join(", ")) : null;
+    box.replaceChildren(...[
+      !out.length && !low.length ? h("div", { style: { fontSize: "13px", fontWeight: 700, color: "#1F8F6E" } }, "ไม่มีของหมดหรือใกล้หมด") : null,
+      line("หมด", "#C2413B", out, (x) => x.name),
+      line("ใกล้หมด", "#B5781A", low, (x) => x.name + " " + fmtQty(Math.max(0, x.balance)) + " " + x.unit),
+      h("button", { type: "button", class: "htile-link", style: { marginTop: "8px", background: "none", border: "none", padding: 0 }, onClick: () => go({ name: "prep" }) }, "เปิดสต๊อกรวม", pi("chev", 10))].filter(Boolean));
+  }).catch(() => { onCount && onCount(null); });
+  return box;
 }
 
 const DOW_FULL = { "จ.": "จันทร์", "อ.": "อังคาร", "พ.": "พุธ", "พฤ.": "พฤหัสบดี", "ศ.": "ศุกร์", "ส.": "เสาร์", "อา.": "อาทิตย์" };
@@ -253,14 +279,14 @@ function helperTile(go, tintCls, ic, name, sub, link, route) {
 
 // ---- บล็อกแดชบอร์ดเจ้าของ — จัดวางตาม reference (การ์ด 4 ใบ · ภาพรวมร้าน · โดนัท+ออเดอร์ · กราฟ) ----
 function ownerSalesBlock(go, shopCtx) {
-  const names = shopCtx && shopCtx.shops ? shopCtx.shops.map((s) => s.name) : ["ร้าน"];
-  const _act = (allItems() || []).filter((it) => it.isActive !== false);
-  const readyPct = _act.length ? Math.round(_act.filter((it) => (stockOf(it.id).qty || 0) > 0).length / _act.length * 100) : 0;
+  const view = homeView();
+  const viewLabel = view === "all" ? "รวม " + HOME_STORES.length + " ร้าน" : (HOME_STORES.find((x) => x.match === view) || {}).t;
+  const perStore = HOME_STORES.map((x) => ({ ...x, rows: storeRows(x.match) }));
 
-  // ---- ข้อมูลจริงจาก Grab (เดือนล่าสุดที่มีข้อมูล) ----
+  // ---- ข้อมูลจริงจาก Grab (เดือนล่าสุดที่มีข้อมูล) · เลือกร้าน = ใช้ยอดแยกร้านจากข้อมูลอัตโนมัติ ----
   const latest = GRAB_DAILY.length ? GRAB_DAILY[GRAB_DAILY.length - 1].d : null;
   const ym = latest ? latest.slice(0, 7) : "";
-  const md = grabMonth(ym);
+  const md = view === "all" ? grabMonth(ym) : (perStore.find((x) => x.match === view) || { rows: [] }).rows.filter((x) => x.d.slice(0, 7) === ym);
   const mNet = md.reduce((s, x) => s + x.n, 0);
   const mGross = md.reduce((s, x) => s + x.g, 0);
   const mOrders = md.reduce((s, x) => s + x.o, 0);
@@ -276,11 +302,13 @@ function ownerSalesBlock(go, shopCtx) {
       h("div", { class: "st4-sub" }, sub),
     );
   const statRow = h("div", { class: "stat-grid4" },
-    stat("green", "wallet-in", "รายได้สุทธิ", mNet ? "฿" + fmt(mNet) : "—", mLabel, "salesanalytics", "#1F8F6E"),
+    stat("green", "wallet-in", "เงินเข้าจาก Grab", mNet ? "฿" + fmt(Math.round(mNet)) : "—", mLabel + " · " + viewLabel, "salesanalytics", "#1F8F6E"),
     stat("amber", "clipboard", "ออเดอร์", mOrders ? fmt(mOrders) : "—", "Grab · " + mLabel, "salesanalytics", "#B5781A"),
-    stat("violet", "wallet-out", "ค่าโฆษณา", mAds ? "฿" + fmt(mAds) : "—", "การตลาด", "salesanalytics", "#7E59C9"),
-    stat("blue", "box", "พร้อมสต๊อก", readyPct + "%", "พร้อมขาย", "stocklist", "#3F73B8"),
+    stat("violet", "wallet-out", "ค่าโฆษณา", mAds ? "฿" + fmt(Math.round(mAds)) : "—", "การตลาด", "salesanalytics", "#7E59C9"),
+    stat("blue", "box", "ของหมด/ใกล้หมด", "…", "สต๊อกรวมของครัว", "prep", "#3F73B8"),
   );
+  const alertNum = statRow.lastChild.querySelector(".st4-num");
+  const stockCard = stockAlertCard(go, (n) => { alertNum.textContent = n == null ? "—" : n + " รายการ"; });
 
   // ---- คาดการณ์การขายแต่ละเมนู · วันนี้ (ข้อมูลพยากรณ์ชุดเดียวกับ "คำแนะนำการเตรียมของ") ----
   const fcMenuCard = dailyMenuForecastCard(go);
@@ -288,11 +316,8 @@ function ownerSalesBlock(go, shopCtx) {
   // ---- โครงสร้างรายได้ "ตามร้าน" (เดือนนี้) — วงใหญ่ = ร้าน · ด้านใน % แพลตฟอร์มต่อร้าน ----
   // เพิ่มร้าน/แพลตฟอร์มใหม่ → ชาร์ตปรับเองอัตโนมัติ (อิงรายชื่อร้านจาก shopCtx)
   const STORE_COLORS = ["#5FBE7D", "#7FB5E3", "#B9A7E6", "#F2C46B", "#F0A8C4"];
-  const platRev = names.map((nm, i) => ({
-    store: nm, color: STORE_COLORS[i % STORE_COLORS.length],
-    // ตอนนี้มีข้อมูลจริงเฉพาะ พระราม9×Grab — ร้าน/แพลตฟอร์มใหม่เข้าระบบเมื่อไหร่ เติมยอดที่นี่ผ่านชั้นข้อมูล
-    platforms: i === 0 ? { "Grab": mNet, "LINE MAN": 0 } : { "Grab": 0, "LINE MAN": 0 },
-  }));
+  const monthNet = (rows) => rows.filter((x) => x.d.slice(0, 7) === ym).reduce((a, x) => a + x.n, 0);
+  const platRev = perStore.map((x, i) => ({ store: x.t, color: STORE_COLORS[i % STORE_COLORS.length], platforms: { "Grab": Math.max(0, monthNet(x.rows)) } }));
   const storeSegs = platRev.map((s) => ({ label: s.store, value: Object.values(s.platforms).reduce((a, b) => a + b, 0), color: s.color }));
   const liveSegs = storeSegs.filter((s) => s.value > 0);
   const totalRev = storeSegs.reduce((a, s) => a + s.value, 0) || 1;
@@ -309,7 +334,7 @@ function ownerSalesBlock(go, shopCtx) {
     h("span", { style: { flex: 1, minWidth: 0, fontSize: "11px", fontWeight: 700, color: muted ? "var(--muted)" : "var(--text)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, name),
     h("span", { class: "pie-leg-pct tnum", style: { fontSize: "11px" } }, pct + "%"));
   const donutCard = h("div", { class: "card dash-card", style: { background: "linear-gradient(150deg,#FBF2FB 0%,#F1F0FE 100%)", borderColor: "#ECE0F3", padding: "13px 12px" } },
-    h("div", { class: "dash-card-h", style: { fontSize: "12.5px", marginBottom: "10px" } }, "โครงสร้างรายได้"),
+    h("div", { class: "dash-card-h", style: { fontSize: "12.5px", marginBottom: "10px" } }, "สัดส่วนเงินเข้า · " + mLabel.replace("เดือน ", "")),
     liveSegs.length
       ? h("div", { style: { display: "flex", flexDirection: "column", alignItems: "center", gap: "11px" } },
           pieChart(liveSegs, { size: 82, thickness: 16 }),
@@ -325,17 +350,19 @@ function ownerSalesBlock(go, shopCtx) {
     let acc = 0; const cumSeries = GRAB_DAILY.map((r) => ({ label: "", v: (acc += r.n) }));
     const every = Math.max(2, Math.round(cumSeries.length / 6) * 2);
     cumSeries.forEach((p, i) => { if (i % every === 0 || i === cumSeries.length - 1) p.label = +GRAB_DAILY[i].d.slice(8) + "/" + +GRAB_DAILY[i].d.slice(5, 7); });
-    const storeTotals = platRev.map((s, i) => ({ name: s.store, color: s.color, tot: i === 0 ? acc : 0 }));
+    const storeTotals = platRev.map((s, i) => ({ name: s.store, color: s.color, tot: Math.round(perStore[i].rows.reduce((a, x) => a + x.n, 0)) }));
+    const sinceIso = perStore.map((x) => (x.rows[0] || {}).d).filter(Boolean).sort()[0];
     return h("div", { class: "card dash-card", style: { background: "linear-gradient(150deg,#EDF6FD 0%,#E9F6F1 100%)", borderColor: "#D8EAF2", padding: "13px 12px" } },
       h("div", { class: "dash-card-h", style: { fontSize: "12.5px", display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "1px", marginBottom: "8px" } },
-        h("span", null, "รายได้แต่ละร้าน"),
+        h("span", null, "เงินเข้าสะสม (ทุกร้าน)"),
         h("b", { class: "tnum", style: { fontSize: "16px", color: "#2E7CB8" } }, "฿" + fmt(acc))),
       acc > 0 ? lineChart(cumSeries, { color: "#2E96C9", h: 60 }) : null,
       h("div", { class: "stack", style: { gap: "0", marginTop: acc > 0 ? "6px" : "2px" } }, storeTotals.map((s, i) =>
         h("div", { style: { display: "flex", alignItems: "center", gap: "6px", padding: "5px 0", borderTop: i ? "1px solid var(--border-soft)" : "none" } },
           h("span", { style: { width: "8px", height: "8px", borderRadius: "50%", background: s.color, flex: "none" } }),
           h("span", { style: { flex: 1, minWidth: 0, fontSize: "11px", fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, s.name),
-          h("b", { class: "tnum", style: { fontSize: "11.5px", color: s.tot > 0 ? "#2E7CB8" : "var(--faint)" } }, "฿" + fmt(s.tot))))),
+          h("b", { class: "tnum", style: { fontSize: "11.5px", color: s.tot > 0 ? "#2E7CB8" : "var(--faint)" } }, "฿" + fmt(s.tot)))),
+        sinceIso ? h("div", { style: { fontSize: "10px", color: "var(--muted)", paddingTop: "4px" } }, "ยอดแยกร้านนับตั้งแต่ " + (+sinceIso.slice(8)) + " " + MONTH_ABBR[+sinceIso.slice(5, 7) - 1]) : null),
     );
   })();
   // ---- สรุปการขาย (Grab · 30 วันล่าสุด) → กดเข้าหน้าวิเคราะห์ ----
@@ -374,9 +401,9 @@ function ownerSalesBlock(go, shopCtx) {
     statRow,
     h("div", { class: "dash-h" }, pi("trend", 14), "คาดว่าจะขายวันนี้ (ต่อเมนู)"),
     fcMenuCard,
-    h("div", { class: "dash-h" }, pi("clipboard", 14), "เตรียมวัตถุดิบสัปดาห์นี้ (จ.–อา.)"),
-    dashboardPrepCard(shopCtx),
-    h("div", { class: "dash-h" }, pi("clock", 14), "สรุปการขาย · Grab"),
+    h("div", { class: "dash-h" }, pi("alert", 14), "ของหมด / ใกล้หมด"),
+    stockCard,
+    h("div", { class: "dash-h" }, pi("clock", 14), "สรุปการขาย · Grab (รวม " + HOME_STORES.length + " ร้าน)"),
     salesInsightCard,
     h("div", { class: "dash-h", style: { justifyContent: "space-between" } },
       h("span", { style: { display: "flex", alignItems: "center", gap: "6px" } }, pi("trend", 14), "การเงินภาพรวม · รายได้"),
@@ -410,22 +437,8 @@ function insightSection(head, dotColor, left, right) {
 }
 
 // store tabs ครอบการ์ด วันขายดี/เมนูขายดี (default รวมทุกร้าน + เลือกรายร้าน)
-function salesInsightBlock(go, shopCtx) {
-  const shops = (shopCtx && shopCtx.shops) ? shopCtx.shops : [{ name: "ร้าน" }];
-  const primary = shops[0] ? shops[0].name : "";
-  const wrap = h("div", { class: "stack", style: { gap: "8px" } });
-  let store = "all";
-  function paint() {
-    const chips = h("div", { class: "chip-tabs", style: { flexWrap: "wrap" } },
-      [{ k: "all", n: "รวมทุกร้าน" }, ...shops.map((s) => ({ k: s.name, n: s.name }))].map((t) =>
-        h("button", { type: "button", class: "chip" + (store === t.k ? " active" : ""), style: { whiteSpace: "nowrap" }, onClick: () => { store = t.k; paint(); } }, t.n)));
-    const has = (store === "all" || store === primary);
-    wrap.replaceChildren(chips, has
-      ? salesSummaryCard(go)
-      : h("div", { class: "card", style: { padding: "22px 10px", textAlign: "center", color: "var(--faint)", fontSize: "12.5px", lineHeight: 1.5 } }, "ยังไม่มียอดขายของ “" + store + "” — เมื่อร้านนี้เริ่มขาย/อัปโหลดข้อมูล ระบบจะแยกวันขายดี·เมนูขายดีให้"));
-  }
-  paint();
-  return wrap;
+function salesInsightBlock(go) {
+  return h("div", { class: "stack", style: { gap: "8px" } }, salesSummaryCard(go));
 }
 
 function salesSummaryCard(go) {

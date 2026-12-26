@@ -17,7 +17,7 @@ function persist() { save(KEY, up); }
 // ---------- ชั้นอัตโนมัติ (จากฐานข้อมูล) ----------
 // live = { txnDaily, feeMonthly, peakHours, menuNames:[ชื่อ], menu:{iso:[[ลำดับในmenuNames,จำนวน,ยอด]]}, financeThrough, ordersThrough, at }
 const LIVE_KEY = "kk_grab_live_v1";
-const emptyLive = () => ({ txnDaily: {}, feeMonthly: {}, peakHours: {}, menuNames: [], menu: {}, financeThrough: null, ordersThrough: null, at: null });
+const emptyLive = () => ({ txnDaily: {}, feeMonthly: {}, peakHours: {}, menuNames: [], menu: {}, byStore: {}, financeThrough: null, ordersThrough: null, at: null });
 let live = { ...emptyLive(), ...(load(LIVE_KEY, null) || {}) };
 let liveMenu = null;   // เมนูชั้นอัตโนมัติที่แปลงเป็นเลขลำดับรวมแล้ว (คิดครั้งเดียว ล้างเมื่อข้อมูลเปลี่ยน)
 export function setLive(next) { live = { ...emptyLive(), ...next }; liveMenu = null; save(LIVE_KEY, live); }
@@ -34,6 +34,8 @@ function liveMenuView() {
 }
 
 /* ---------- getters (seed + อัปโหลดรวมกันแล้ว) ---------- */
+// ยอดรายวันแยกร้าน (เฉพาะข้อมูลอัตโนมัติ): { "ชื่อร้าน": { "2026-12-01": { o, ns, n, a } } }
+export function storeDaily() { return live.byStore || {}; }
 export function txnDaily() { return { ...TXN_DAILY, ...live.txnDaily, ...up.txnDaily }; }
 export function feeMonthly() {
   const out = {};
