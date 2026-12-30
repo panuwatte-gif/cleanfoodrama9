@@ -69,11 +69,11 @@ function paint(root, ctx) {
       const [icon, tone] = INFLOW_LOOK[r.kind] || INFLOW_LOOK.bill;
       return h("div", { class: "o-row" }, h("span", { class: "o-icontile o-" + tone }, pic(icon, 30, 30)),
         h("div", { class: "o-main" }, h("b", { class: "sm" }, r.item_name && r.kind === "staff" ? r.item_name : (r.title || r.item_name || "–")),
-          h("span", { class: "o-s" }, srcName(r) + " · ", h("span", { class: r.item_id ? "ok" : "warn" }, r.item_id ? "เข้าสต๊อก " + r.item_name + " +" + fmtQty(r.item_qty) + " " + (r.item_unit || "") : "ยังไม่ผูกกับสต๊อก"))),
+          h("span", { class: "o-s" }, srcName(r) + " · ", r.item_id ? h("span", { class: "ok" }, "เข้าสต๊อก " + r.item_name + " +" + fmtQty(r.item_qty) + " " + (r.item_unit || "")) : r.no_stock ? h("span", null, "ไม่นับสต๊อก") : h("span", { class: "warn" }, "ยังไม่ผูกกับสต๊อก"))),
         qty(fmtQty(r.qty), r.unit || ""));
     }))));
   }
   if (!st.all && dates.length > DAYS_FIRST) kids.push(softButton("ดูวันก่อนหน้าอีก " + (dates.length - DAYS_FIRST) + " วัน", () => { st.all = true; paint(root, ctx); }));
-  kids.push(foot("\"ยังไม่ผูกกับสต๊อก\" คือของนั้นไม่มีในรายการที่ร้านนับ หรือชื่อในบิลยังจับคู่ไม่ได้ ยอดสต๊อกจะไม่เปลี่ยนจนกว่าจะนับใหม่ อยากให้ผูก แจ้งเจ้าของ"));
+  kids.push(foot("\"ไม่นับสต๊อก\" คือของที่ร้านไม่ได้นับ เช่น อาหารที่สั่งมากิน อุปกรณ์ ของที่ซื้อครั้งเดียว · \"ยังไม่ผูกกับสต๊อก\" คือของใหม่ที่ยังรอเจ้าของจัดเข้ารายการ ยอดสต๊อกจะไม่เปลี่ยนจนกว่าจะจัด"));
   root.replaceChildren(...kids);
 }

@@ -9,7 +9,7 @@
 //   bump CACHE เมื่อเปลี่ยนกลยุทธ์/ล้างของเก่า
 // ============================================================
 
-const CACHE = "cfr9-shell-v36";
+const CACHE = "cfr9-shell-v37";
 const CORE = [
   "./",
   "./index.html",
