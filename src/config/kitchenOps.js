@@ -11,6 +11,7 @@ export const OPS_TABS = [
   { id: "count", t: "นับสต๊อก" },
   { id: "stock", t: "สต๊อกรวม" },
   { id: "menu", t: "ขายรายเมนู" },
+  { id: "restock", t: "ต้องซื้อเติม" },
   { id: "inflow", t: "ของเข้ารายวัน" },
   { id: "receive", t: "ทองหล่อส่ง" },
   { id: "shop", t: "บิลร้านค้า" },
@@ -144,3 +145,16 @@ export const COUNT_STALE_DAYS = 8;
 //   okPct = คลาดไม่เกินกี่ % ถือว่าปกติ (สีฟ้า) · maxPeriods = โชว์กี่รอบนับล่าสุดต่อวัตถุดิบ
 //   minScale = แกนกราฟสูงอย่างน้อยกี่เท่าของสูตร (กันแท่งเตี้ยดูสูงเกินจริง)
 export const YIELD_VIEW = { okPct: 15, maxPeriods: 12, minScale: 1.5, lookbackNote: "90 วัน" };
+
+// แท็บ "ต้องซื้อเติม": ป้ายสถานะ (id มาจากฐานข้อมูล ห้ามเปลี่ยน · t = คำบนหัวกลุ่ม · tone = สีป้าย: bad / low / ok)
+//   ตัวเลขวันรอของ กันชน และวันปิดร้าน อยู่ในฐานข้อมูล (ตั้งค่า restock) ไม่ได้อยู่ในไฟล์นี้
+export const RESTOCK_GROUPS = [
+  { id: "buy_now", t: "ซื้อเลย", tone: "bad" },
+  { id: "recount", t: "ต้องนับใหม่ก่อน", tone: "bad" },
+  { id: "soon", t: "ซื้อเร็วๆ นี้", tone: "low" },
+  { id: "before_sale", t: "ของออนไลน์ หมดก่อนวันลด", tone: "low" },
+  { id: "buy_sale", t: "ซื้อวันลดราคา", tone: "ok" },
+  { id: "ok", t: "ยังพอ", tone: "ok", fold: true },
+  { id: "unknown", t: "ยังบอกไม่ได้", tone: "ok", fold: true },
+];
+export const RESTOCK_BRANCH = "พระราม9";

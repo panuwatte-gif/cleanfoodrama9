@@ -83,6 +83,7 @@ export const CONFIG = {
     receiveFix: "rama9_receive_fix",           // แก้จำนวนรับจริง → แก้ที่บรรทัดส่งของของครัวทองหล่อ (ตัวเลขเดียวกันทั้งสองฝั่ง)
     kitchenSources: "rama9_kitchen_sources",   // ตัวเลือกสำหรับผูกรายการ
     kitchenInflow: "rama9_kitchen_inflow",     // ของเข้าทุกทาง (ทองหล่อส่ง · บิลเจ้าของ · พนักงานซื้อ)
+    restock: "kk_restock",                     // แผนซื้อเติม: เหลือพอกี่วัน ควรซื้อเมื่อไหร่ เท่าไหร่ (คิดจากยอดขาย ยอดนับ และบิลซื้อ)
     ownerPurchases: "rama9_owner_purchases",   // บิลที่เจ้าของซื้อให้ (จากระบบบัญชี)
     prepViewSave: "rama9_prep_view_save",      // เจ้าของบันทึกการตั้งค่าหน้าเตรียมของ (ซ่อน/กำหนดตัวเลข/กติกาของละลาย)
     kitchenSpeed: "kk_kitchen_speed",          // ความเร็วครัวรายวัน (กดรับ → กดอาหารพร้อม) · ตัวเลขเดียวกับที่ส่ง LINE

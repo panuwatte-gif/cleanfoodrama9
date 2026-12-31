@@ -21,8 +21,9 @@ import { billsBody } from "./ops/bills.js";
 import { shopBody } from "./ops/shop.js";
 import { inflowBody } from "./ops/inflow.js";
 import { menuSalesBody } from "./ops/menuSales.js";
+import { restockBody } from "./ops/restock.js";
 
-const BODIES = { prep: prepBody, count: countBody, receive: receiveBody, buy: buyBody, stock: stockBody, bills: billsBody, shop: shopBody, inflow: inflowBody, menu: menuSalesBody };
+const BODIES = { prep: prepBody, count: countBody, receive: receiveBody, buy: buyBody, stock: stockBody, bills: billsBody, shop: shopBody, inflow: inflowBody, menu: menuSalesBody, restock: restockBody };
 const sh = { tab: OPS_TABS[0].id };   // แท็บที่เปิดอยู่ (จำไว้ตลอดที่แอปเปิด)
 
 export function prepScreen(ctx) {
